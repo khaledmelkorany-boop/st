@@ -993,7 +993,7 @@ fcv.style.pointerEvents='none';
 // the store is replaced per file, keep ink pointing at the current one
 Object.defineProperty(pdfInk.o,'store',{get:()=>PDF.store,configurable:true});
 const ONOTE={free:'ارسم بحرية فوق أي جزء من الصفحة',line:'الخط بيتظبط تلقائياً على سطر النص ويطلع مستقيم'};
-function mkDock(root,ink){let open=true;
+function mkDock(root,ink){let open=false;
 root.innerHTML=`<div class="dock">${['none','pen','hl','eraser','temp'].map(t=>`<button class="dk" data-tool="${t}" title="${TNAME[t]} (${TKEY[t]})">${icon(t)}<em>${TNAME[t]}</em></button>`).join('')}<i class="dsep"></i><button class="dk dtg" data-toggle="1" title="إظهار/إخفاء الإعدادات">${icon('chev')}<em>إعدادات</em></button></div><div class="opts"><div class="orow" data-r="c"><span class="olb">اللون</span><div class="colors"></div></div><div class="orow" data-r="s"><span class="olb">السُمك</span><input type="range" min="1" max="24" value="3"><span class="pv"><i class="dot"></i></span></div><div class="orow" data-r="m"><span class="olb">النمط</span><div class="seg2"><button data-mode="free">${icon('free')}حر</button><button data-mode="line">${icon('line')}مستقيم</button></div></div><p class="ohint" data-r="m"></p><div class="orow" data-r="h"><span class="olb">يختفي بعد</span><div class="seg2">${[.5,1,2].map(h=>`<button data-h="${h}">${h===.5?'½':h} ث</button>`).join('')}</div></div></div>`;
 const op=$('.opts',root),cc=$('.colors',op),rg=$('input[type=range]',op),dot=$('.dot',op),tg=$('.dtg',root),ds=$('.dsep',root);
 function refresh(){const t=ink.tool,ts=ink.ts[t];
@@ -1011,7 +1011,7 @@ root.addEventListener('click',e=>{let b;
 if(b=e.target.closest('[data-h]')){ink.ts.temp.hold=+b.dataset.h;ink.o.saveTS();refresh();return}
 if(b=e.target.closest('[data-mode]')){ink.ts.hl.mode=b.dataset.mode;ink.o.saveTS();refresh();return}
 if(e.target.closest('[data-toggle]')){open=!open;refresh();return}
-if(b=e.target.closest('[data-tool]')){const same=ink.tool===b.dataset.tool;ink.setTool(same?'none':b.dataset.tool);if(!same)open=true;refresh();return}
+if(b=e.target.closest('[data-tool]')){const same=ink.tool===b.dataset.tool;ink.setTool(same?'none':b.dataset.tool);refresh();return}
 if(b=e.target.closest('.sw')){ink.ts[ink.tool].c=b.dataset.c;ink.o.saveTS();refresh()}});
 rg.addEventListener('input',()=>{const ts=ink.ts[ink.tool];if(!ts)return;ts.s=+rg.value;ink.o.saveTS();refresh()});
 ink.o.onDraw=()=>{if(open){open=false;refresh()}};
