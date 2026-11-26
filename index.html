@@ -718,7 +718,8 @@ else{ctx.beginPath();ctx.moveTo(p[0],p[1]);let i=2;for(;i<p.length-2;i+=2)ctx.qu
 function drawStroke(ctx,s,al=1){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
 if(s.erase){ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1;strokePath(ctx,s,'#000',s.w);ctx.restore();return}
 ctx.globalAlpha=al*(s.hl?.38:1);
-strokePath(ctx,s,s.color,s.w);ctx.restore()}
+if(s.temp){strokePath(ctx,s,s.color,s.w*2.1);strokePath(ctx,s,'#ffffff',s.w*.85)}
+else strokePath(ctx,s,s.color,s.w);ctx.restore()}
 function splitStroke(s,x,y,r){if(!hitStroke(s,x,y,r))return null;const rr=r+s.w/2,p=s.pts,step=Math.max(rr*.5,.5),q=[];
 for(let i=0;i<p.length;i+=2){q.push(p[i],p[i+1]);if(i+3<p.length){const dx=p[i+2]-p[i],dy=p[i+3]-p[i+1],n=Math.floor(Math.hypot(dx,dy)/step);for(let j=1;j<=n;j++)q.push(p[i]+dx*j/(n+1),p[i+1]+dy*j/(n+1))}}
 const out=[];let cur=[];
@@ -761,6 +762,7 @@ const panBtn=e.button===1||e.button===2||(this.o.space&&this.o.space());
 if(panBtn||(this.tool==='none'&&this.o.handPan)){this.pan=[e.clientX,e.clientY,e.pointerId];try{f.setPointerCapture(e.pointerId)}catch{}e.preventDefault();return}
 if(this.tool==='none')return;
 e.preventDefault();try{f.setPointerCapture(e.pointerId)}catch{}
+this.o.onDraw&&this.o.onDraw();
 const [x,y]=this.o.toScene(e.clientX,e.clientY),sc=this.o.scale(),t=this.tool,st=this.ts[t];
 if(t==='eraser'){const r=(this.ts.eraser.s*3+6)/sc,es={erase:true,color:'#000',w:r*2,pts:[x,y]};this.er=es;this.erasing=true;this.o.store.add(this.o.key(),es);this.eraseTmp(x,y,x,y,r);this.o.redrawBase()}
 else{this.cur={color:st.c||'#ff1a1a',w:st.s*(t==='hl'?3.5:1)/sc,hl:t==='hl',snap:t==='hl'&&st.mode!=='free',temp:t==='temp',pts:[x,y]};if(t==='temp'){this.tempLast=performance.now();const r=f.getBoundingClientRect();this.hover=[e.clientX-r.left,e.clientY-r.top]}else this.startLive()}
@@ -798,9 +800,9 @@ this.o.applyXf(c);c.lineCap='round';c.lineJoin='round';c.strokeStyle=s.color;c.l
 for(;i+1<n;i++){const mx=(p[2*i]+p[2*i+2])/2,my=(p[2*i+1]+p[2*i+3])/2;c.quadraticCurveTo(p[2*i],p[2*i+1],mx,my);this.prev=[mx,my]}this.k=i;c.stroke()}
 render(){const c=this.ctx,cv=this.fx;if(!cv.width)return;this.liveStep();const need=this.temp.length>0||!!(this.cur&&this.cur.temp)||!!(this.hover&&(this.tool==='eraser'||this.tool==='temp'));if(!need&&!this.fxHas)return;this.fxHas=need;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);this.o.applyXf(c);const now=performance.now();
 if(this.cur&&this.cur.temp)this.tempLast=now;
-if(this.temp.length){const age=now-this.tempLast,hold=((this.ts.temp&&this.ts.temp.hold)||2)*1000,t=Math.min(1,Math.max(0,(age-hold)/700)),a=1-t*t*(3-2*t);if(t>=1)this.temp=[];else this.temp.forEach(s=>drawStroke(c,s,a))}
+if(this.temp.length){const age=now-this.tempLast,hold=((this.ts.temp&&this.ts.temp.hold)||.5)*1000,t=Math.min(1,Math.max(0,(age-hold)/400)),a=1-t*t*(3-2*t);if(t>=1)this.temp=[];else this.temp.forEach(s=>drawStroke(c,s,a))}
 if(this.cur&&this.cur.temp)drawStroke(c,this.cur,1);
-if(this.hover&&this.tool==='temp'){const st=this.ts.temp,d=this.d(),x=this.hover[0]*d,y=this.hover[1]*d,r=Math.max(2,st.s/2)*d;c.setTransform(1,0,0,1,0,0);c.fillStyle=st.c||'#ff1a1a';c.beginPath();c.arc(x,y,r,0,6.2832);c.fill()}
+if(this.hover&&this.tool==='temp'){const st=this.ts.temp,d=this.d(),x=this.hover[0]*d,y=this.hover[1]*d,r=Math.max(2,st.s/2)*d;c.setTransform(1,0,0,1,0,0);c.fillStyle=st.c||'#ff1a1a';c.beginPath();c.arc(x,y,r*1.05+1.5*d,0,6.2832);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,y,r*.45,0,6.2832);c.fill()}
 if(this.hover&&this.tool==='eraser'){const d=this.d();c.setTransform(1,0,0,1,0,0);c.beginPath();c.arc(this.hover[0]*d,this.hover[1]*d,(this.ts.eraser.s*3+6)*d,0,6.2832);c.lineWidth=1.5*d;c.strokeStyle='rgba(120,120,120,.9)';c.stroke()}}}
 
 /* ---------- shared toolbar ---------- */
@@ -809,14 +811,14 @@ const LASER=['#ff1a1a','#f97316','#22c55e','#3b82f6','#a855f7','#ec4899'];
 const HLC=['#facc15','#4ade80','#fb7185','#38bdf8','#fb923c','#c084fc'];
 const TNAME={none:'يد',pen:'قلم',hl:'هايلايت',eraser:'ممحاة',temp:'قلم مؤقت'};
 const TKEY={none:'Esc',pen:'P',hl:'H',eraser:'E',temp:'T'};
-const defTS=(pc)=>({pen:{c:pc,s:3},hl:{c:'#facc15',s:5,mode:'line'},temp:{c:'#ff1a1a',s:3,hold:2},eraser:{s:6}});
+const defTS=(pc)=>({pen:{c:pc,s:3},hl:{c:'#facc15',s:5,mode:'line'},temp:{c:'#ff1a1a',s:3,hold:.5},eraser:{s:6}});
 function mkTb(root,ink,{lead='',trail='',row2=''}={}){
-root.innerHTML=`<div class="tb1">${lead}<div class="tools">${['none','pen','hl','eraser','temp'].map(t=>`<button class="tool" data-tool="${t}" title="${TNAME[t]} (${TKEY[t]})">${icon(t)}<span>${TNAME[t]}</span></button>`).join('')}</div><span class="sp"></span>${trail}</div><div class="tb2"><div class="colors"></div><label class="size"><input type="range" min="1" max="24" value="3"><span class="pv"><i class="dot"></i></span></label><div class="holdwrap" style="display:none"><span class="lbl">يختفي بعد</span><div class="seg">${[1,2,5].map(h=>`<button data-h="${h}">${h} ث</button>`).join('')}</div></div><div class="holdwrap modewrap" style="display:none"><span class="lbl">نمط الهايلايت</span><div class="seg"><button data-mode="free">حر</button><button data-mode="line">مستقيم</button></div></div><span class="hint">وضع التصفح — اختر أداة للكتابة</span>${row2}</div>`;
+root.innerHTML=`<div class="tb1">${lead}<div class="tools">${['none','pen','hl','eraser','temp'].map(t=>`<button class="tool" data-tool="${t}" title="${TNAME[t]} (${TKEY[t]})">${icon(t)}<span>${TNAME[t]}</span></button>`).join('')}</div><span class="sp"></span>${trail}</div><div class="tb2"><div class="colors"></div><label class="size"><input type="range" min="1" max="24" value="3"><span class="pv"><i class="dot"></i></span></label><div class="holdwrap" style="display:none"><span class="lbl">يختفي بعد</span><div class="seg">${[.5,1,2].map(h=>`<button data-h="${h}">${h===.5?'½':h} ث</button>`).join('')}</div></div><div class="holdwrap modewrap" style="display:none"><span class="lbl">نمط الهايلايت</span><div class="seg"><button data-mode="free">حر</button><button data-mode="line">مستقيم</button></div></div><span class="hint">وضع التصفح — اختر أداة للكتابة</span>${row2}</div>`;
 const tb2=$('.tb2',root),hw=$('.holdwrap',root),mw=$('.modewrap',root),cc=$('.colors',root),rg=$('input[type=range]',root),dot=$('.dot',root);
-function refresh(){const t=ink.tool;$$('.tool',root).forEach(b=>b.classList.toggle('on',b.dataset.tool===t));tb2.classList.toggle('idle',t==='none');hw.style.display=t==='temp'?'flex':'none';mw.style.display=t==='hl'?'flex':'none';const ts=ink.ts[t];if(!ts)return;if(t==='temp'&&!LASER.includes(ts.c))ts.c='#ff1a1a';if(t==='hl'&&!HLC.includes(ts.c))ts.c=HLC[0];$$('[data-mode]',mw).forEach(b=>b.classList.toggle('on',b.dataset.mode===(ts.mode==='free'?'free':'line')));$$('button',hw).forEach(b=>b.classList.toggle('on',+b.dataset.h===(ts.hold||2)));dot.style.boxShadow='';
+function refresh(){const t=ink.tool;$$('.tool',root).forEach(b=>b.classList.toggle('on',b.dataset.tool===t));tb2.classList.toggle('idle',t==='none');hw.style.display=t==='temp'?'flex':'none';mw.style.display=t==='hl'?'flex':'none';const ts=ink.ts[t];if(!ts)return;if(t==='temp'&&!LASER.includes(ts.c))ts.c='#ff1a1a';if(t==='hl'&&!HLC.includes(ts.c))ts.c=HLC[0];$$('[data-mode]',mw).forEach(b=>b.classList.toggle('on',b.dataset.mode===(ts.mode==='free'?'free':'line')));$$('button',hw).forEach(b=>b.classList.toggle('on',+b.dataset.h===(ts.hold||.5)));dot.style.boxShadow='';
 cc.style.display=(t==='eraser')?'none':'';cc.innerHTML=(t==='temp'?LASER:t==='hl'?HLC:COLORS).map(c=>`<button class="sw ${c===ts.c?'on':''}" data-c="${c}" style="--sw:${c}" title="${c}"></button>`).join('');
 rg.max=t==='eraser'?30:24;rg.value=ts.s;const d=Math.max(4,Math.min(28,ts.s*(t==='hl'?3.5:1)));dot.style.width=dot.style.height=d+'px';
-if(t==='eraser'){dot.style.background='transparent';dot.style.border='1.5px solid var(--muted)'}else if(t==='temp'){dot.style.background=ts.c;dot.style.border='0';dot.style.boxShadow='none'}else{dot.style.border='0';dot.style.background=ts.c}}
+if(t==='eraser'){dot.style.background='transparent';dot.style.border='1.5px solid var(--muted)'}else if(t==='temp'){dot.style.background='#fff';dot.style.border='2px solid '+ts.c;dot.style.boxShadow='none'}else{dot.style.border='0';dot.style.background=ts.c}}
 root.addEventListener('click',e=>{const hb=e.target.closest('[data-h]');if(hb){ink.ts.temp.hold=+hb.dataset.h;ink.o.saveTS();refresh();return}
 const mb=e.target.closest('[data-mode]');if(mb){ink.ts.hl.mode=mb.dataset.mode;ink.o.saveTS();refresh();return}
 const b=e.target.closest('.tool');if(b){ink.setTool(ink.tool===b.dataset.tool?'none':b.dataset.tool);refresh();return}
@@ -992,7 +994,7 @@ fcv.style.pointerEvents='none';
 Object.defineProperty(pdfInk.o,'store',{get:()=>PDF.store,configurable:true});
 const ONOTE={free:'ارسم بحرية فوق أي جزء من الصفحة',line:'الخط بيتظبط تلقائياً على سطر النص ويطلع مستقيم'};
 function mkDock(root,ink){let open=true;
-root.innerHTML=`<div class="dock">${['none','pen','hl','eraser','temp'].map(t=>`<button class="dk" data-tool="${t}" title="${TNAME[t]} (${TKEY[t]})">${icon(t)}<em>${TNAME[t]}</em></button>`).join('')}<i class="dsep"></i><button class="dk dtg" data-toggle="1" title="إظهار/إخفاء الإعدادات">${icon('chev')}<em>إعدادات</em></button></div><div class="opts"><div class="orow" data-r="c"><span class="olb">اللون</span><div class="colors"></div></div><div class="orow" data-r="s"><span class="olb">السُمك</span><input type="range" min="1" max="24" value="3"><span class="pv"><i class="dot"></i></span></div><div class="orow" data-r="m"><span class="olb">النمط</span><div class="seg2"><button data-mode="free">${icon('free')}حر</button><button data-mode="line">${icon('line')}مستقيم</button></div></div><p class="ohint" data-r="m"></p><div class="orow" data-r="h"><span class="olb">يختفي بعد</span><div class="seg2">${[1,2,5].map(h=>`<button data-h="${h}">${h} ث</button>`).join('')}</div></div></div>`;
+root.innerHTML=`<div class="dock">${['none','pen','hl','eraser','temp'].map(t=>`<button class="dk" data-tool="${t}" title="${TNAME[t]} (${TKEY[t]})">${icon(t)}<em>${TNAME[t]}</em></button>`).join('')}<i class="dsep"></i><button class="dk dtg" data-toggle="1" title="إظهار/إخفاء الإعدادات">${icon('chev')}<em>إعدادات</em></button></div><div class="opts"><div class="orow" data-r="c"><span class="olb">اللون</span><div class="colors"></div></div><div class="orow" data-r="s"><span class="olb">السُمك</span><input type="range" min="1" max="24" value="3"><span class="pv"><i class="dot"></i></span></div><div class="orow" data-r="m"><span class="olb">النمط</span><div class="seg2"><button data-mode="free">${icon('free')}حر</button><button data-mode="line">${icon('line')}مستقيم</button></div></div><p class="ohint" data-r="m"></p><div class="orow" data-r="h"><span class="olb">يختفي بعد</span><div class="seg2">${[.5,1,2].map(h=>`<button data-h="${h}">${h===.5?'½':h} ث</button>`).join('')}</div></div></div>`;
 const op=$('.opts',root),cc=$('.colors',op),rg=$('input[type=range]',op),dot=$('.dot',op),tg=$('.dtg',root),ds=$('.dsep',root);
 function refresh(){const t=ink.tool,ts=ink.ts[t];
 $$('.dk[data-tool]',root).forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
@@ -1004,14 +1006,15 @@ rg.max=t==='eraser'?30:24;rg.value=ts.s;
 const md=ts.mode==='free'?'free':'line',d=Math.max(4,Math.min(28,t==='eraser'?ts.s*.8+4:ts.s*(t==='hl'?3.5:1)));
 dot.style.cssText=`display:block;width:${t==='hl'?40:d}px;height:${d}px;border-radius:${t==='hl'&&md==='line'?'3px':'99px'};background:${t==='eraser'?'transparent':ts.c};border:${t==='eraser'?'1.5px solid var(--muted)':'0'};opacity:${t==='hl'?.55:1};box-shadow:none`;
 $$('[data-mode]',op).forEach(b=>b.classList.toggle('on',b.dataset.mode===md));$('.ohint',op).textContent=ONOTE[md];
-$$('[data-h]',op).forEach(b=>b.classList.toggle('on',+b.dataset.h===(ts.hold||2)))}
+$$('[data-h]',op).forEach(b=>b.classList.toggle('on',+b.dataset.h===(ts.hold||.5)))}
 root.addEventListener('click',e=>{let b;
 if(b=e.target.closest('[data-h]')){ink.ts.temp.hold=+b.dataset.h;ink.o.saveTS();refresh();return}
 if(b=e.target.closest('[data-mode]')){ink.ts.hl.mode=b.dataset.mode;ink.o.saveTS();refresh();return}
 if(e.target.closest('[data-toggle]')){open=!open;refresh();return}
-if(b=e.target.closest('[data-tool]')){ink.setTool(ink.tool===b.dataset.tool?'none':b.dataset.tool);refresh();return}
+if(b=e.target.closest('[data-tool]')){const same=ink.tool===b.dataset.tool;ink.setTool(same?'none':b.dataset.tool);if(!same)open=true;refresh();return}
 if(b=e.target.closest('.sw')){ink.ts[ink.tool].c=b.dataset.c;ink.o.saveTS();refresh()}});
 rg.addEventListener('input',()=>{const ts=ink.ts[ink.tool];if(!ts)return;ts.s=+rg.value;ink.o.saveTS();refresh()});
+ink.o.onDraw=()=>{if(open){open=false;refresh()}};
 return{refresh}}
 const pdfTb=mkDock($('#pdfDock'),pdfInk);
 pdfTb.refresh();
@@ -1140,6 +1143,7 @@ const BD={cam:{x:-30,y:-30,z:1},bg:'white',pat:'grid',store:new Store(),W:0,H:0,
 const BDM={};
 const bcv=$('#bdBase'),bfx=$('#bdFx'),bst=$('#bdStage');
 let bdTS=Object.assign(defTS('#111827'),LS.get('sh.ts.board',{}));
+if(!LS.get('sh.hold05',0)){pdfTS.temp.hold=.5;bdTS.temp.hold=.5;LS.set('sh.ts.pdf',pdfTS);LS.set('sh.ts.board',bdTS);LS.set('sh.hold05',1)}
 const bdInk=new Ink({fx:bfx,ts:bdTS,tool:'pen',store:BD.store,key:()=>'b',handPan:true,shapeHl:s=>straightStroke(s),space:()=>spaceDown,
 toScene:(cx,cy)=>{const r=bfx.getBoundingClientRect();return[(cx-r.left)/BD.cam.z+BD.cam.x,(cy-r.top)/BD.cam.z+BD.cam.y]},
 scale:()=>BD.cam.z,applyXf:c=>{const z=BD.cam.z*DPR;c.setTransform(z,0,0,z,-BD.cam.x*z,-BD.cam.y*z)},
