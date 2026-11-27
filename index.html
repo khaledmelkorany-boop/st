@@ -1448,87 +1448,89 @@ hydrate();$('#fsBtn').innerHTML=icon('fs');
 renderTasks();applyPreset(TMS.preset,true);tmRestore();bdFmtUI();
 go((location.hash||'#home').slice(1));
 </script>
-<!-- تحسين جودة عارض PDF والقلم: الصق الملف ده كله قبل </body> مباشرة -->
+<!-- تحسين عارض PDF: تكبير حتى 600% مع رسم الجزء الظاهر بدقة عالية -->
 <script>
 (()=>{
-const RAW=window.devicePixelRatio||1;
-/* دقة المطلوبة / حد أقصى لعدد البكسلات / أقصى طول لأي ضلع */
-const fitDpr=(want,w,h,maxPx)=>Math.min(want,Math.sqrt(maxPx/(w*h)),8192/Math.max(w,h));
-const PDF_WANT=Math.min(Math.max(RAW,2),3);   // صفحة الـ PDF: من 2x لحد 3x
-const INK_WANT=Math.min(Math.max(RAW,2),3);   // طبقات الكتابة
-const PDF_MAX=12e6, INK_MAX=7e6;              // لو الجهاز تقل: خليهم 8e6 و 5e6
+const RAW=window.devicePixelRatio||1,WANT=Math.min(Math.max(RAW,2),3),MAXPX=12e6,MAXZ=6;
+const fitDpr=(want,w,h,m)=>Math.min(want,Math.sqrt(m/(w*h)),8192/Math.max(w,h));
+PDF.reg=null;PDF.pt=0;
 
-/* ---------- طبقات الكتابة بدقة أعلى ---------- */
-sizeAll=function(){
-  const w=PDF.pw*PDF.zoom,h=PDF.ph*PDF.zoom;
-  PDF.dpr=fitDpr(INK_WANT,w,h,INK_MAX);
-  wrap.style.width=w+'px';wrap.style.height=h+'px';
-  [pcv,hcv,acv,fcv].forEach(c=>{c.style.width=w+'px';c.style.height=h+'px'});
-  [hcv,acv,fcv].forEach(c=>{const W=Math.round(w*PDF.dpr),H=Math.round(h*PDF.dpr);if(c.width!==W)c.width=W;if(c.height!==H)c.height=H});
-};
+/* ---------- حد التكبير 600% ---------- */
+fitZoom=function(mode){if(mode==='a')mode=innerWidth>innerHeight?'p':'w';const cs=getComputedStyle(stage),px=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight),py=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom),aw=(stage.clientWidth-px)/PDF.pw;const z=mode==='p'?Math.min(aw,(stage.clientHeight-py)/PDF.ph):aw;return Math.floor(Math.max(.3,Math.min(MAXZ,z))*10000)/10000};
+zoomTo=function(z,fit,ax,ay){const old=PDF.zoom;PDF.fit=fit||false;
+if(fit)PDF.zoom=fitZoom(fit);else PDF.zoom=Math.max(.3,Math.min(MAXZ,z));
+sizeAll();drawAnn();updNav();
+if(!fit&&ax!=null&&old){const r=stage.getBoundingClientRect(),f=PDF.zoom/old;stage.scrollLeft=(stage.scrollLeft+ax-r.left)*f-(ax-r.left);stage.scrollTop=(stage.scrollTop+ay-r.top)*f-(ay-r.top)}
+clearTimeout(zT);zT=setTimeout(()=>showPage(PDF.n,true),120)};
+bdZoom=function(ratio,px,py){const cam=BD.cam,wx=cam.x+px/cam.z,wy=cam.y+py/cam.z;cam.z=Math.max(.25,Math.min(MAXZ,cam.z*ratio));cam.x=wx-px/cam.z;cam.y=wy-py/cam.z;bdReq();bdSaveSoon()};
 
-/* ---------- رسم الصفحة بدقة عالية ---------- */
+/* ---------- مكان وحجم طبقة الـ PDF (كاملة أو منطقة الرؤية بس) ---------- */
+function placeBase(){const z=PDF.zoom,r=PDF.reg;
+if(r){pcv.style.left=r.x0*z+'px';pcv.style.top=r.y0*z+'px';pcv.style.width=(r.x1-r.x0)*z+'px';pcv.style.height=(r.y1-r.y0)*z+'px'}
+else{pcv.style.left='0px';pcv.style.top='0px';pcv.style.width=PDF.pw*z+'px';pcv.style.height=PDF.ph*z+'px'}}
+sizeAll=function(){const w=PDF.pw*PDF.zoom,h=PDF.ph*PDF.zoom;PDF.dpr=fitDpr(WANT,w,h,7e6);
+wrap.style.width=w+'px';wrap.style.height=h+'px';
+[hcv,acv,fcv].forEach(c=>{c.style.width=w+'px';c.style.height=h+'px';const W=Math.round(w*PDF.dpr),H=Math.round(h*PDF.dpr);if(c.width!==W)c.width=W;if(c.height!==H)c.height=H});
+placeBase()};
+function visRect(){const sr=stage.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),z=PDF.zoom;
+return{x0:Math.max(0,sr.left-wr.left)/z,y0:Math.max(0,sr.top-wr.top)/z,x1:Math.min(wr.width,sr.right-wr.left)/z,y1:Math.min(wr.height,sr.bottom-wr.top)/z}}
+
+/* ---------- رسم الصفحة: كاملة لو صغيرة، ولو كبّرت كتير بيترسم الجزء الظاهر بدقة كاملة ---------- */
+async function paintPage(page,n){
+const pt=++PDF.pt,z=PDF.zoom,pw=PDF.pw,ph=PDF.ph,w=pw*z,h=ph*z;
+const thr=Math.max(1.5,Math.min(WANT,RAW)),qFull=fitDpr(WANT,w,h,MAXPX);
+let reg=null,q=qFull;
+if(qFull<thr){
+const v=visRect();if(v.x1-v.x0<1||v.y1-v.y0<1){v.x0=0;v.y0=0;v.x1=Math.min(pw,stage.clientWidth/z);v.y1=Math.min(ph,stage.clientHeight/z)}
+const mx=(v.x1-v.x0)*.15,my=(v.y1-v.y0)*.15;
+reg={x0:Math.max(0,v.x0-mx),y0:Math.max(0,v.y0-my),x1:Math.min(pw,v.x1+mx),y1:Math.min(ph,v.y1+my)};
+const rw=(reg.x1-reg.x0)*z,rh=(reg.y1-reg.y0)*z;q=Math.min(WANT,Math.sqrt(MAXPX/(rw*rh)),8192/Math.max(rw,rh))}
+const off=document.createElement('canvas');
+off.width=Math.max(1,Math.round(reg?(reg.x1-reg.x0)*z*q:w*q));off.height=Math.max(1,Math.round(reg?(reg.y1-reg.y0)*z*q:h*q));
+const vp=page.getViewport({scale:z*q,offsetX:reg?-reg.x0*z*q:0,offsetY:reg?-reg.y0*z*q:0});
+try{PDF.rt&&PDF.rt.cancel()}catch{}
+const rt=PDF.rt=page.render({canvasContext:off.getContext('2d',{alpha:false}),viewport:vp});
+try{await rt.promise}catch{off.width=off.height=0;if(pt===PDF.pt)$('#pdfBusy').classList.remove('on');return false}
+if(pt!==PDF.pt||n!==PDF.n||z!==PDF.zoom){off.width=off.height=0;return false}
+PDF.reg=reg;pcv.width=off.width;pcv.height=off.height;pcv.getContext('2d').drawImage(off,0,0);placeBase();
+if(!reg){paperTone(off);
+if(PDF.rec&&!PDF.rec.thumb){const t=document.createElement('canvas');t.width=360;t.height=Math.round(360*off.height/off.width);const c=t.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(off,0,0,t.width,t.height);PDF.rec.thumb=t.toDataURL('image/jpeg',.82)}}
+off.width=off.height=0;$('#pdfBusy').classList.remove('on');return true}
+
 showPage=async function(n,keep){
-  if(!PDF.doc)return;
-  n=Math.max(1,Math.min(PDF.N,n|0||1));
-  const my=++PDF.tok;PDF.n=n;$('#pdfBusy').classList.add('on');
-  const page=await PDF.doc.getPage(n);if(my!==PDF.tok)return;
-  loadText(page,n);
-  const v1=page.getViewport({scale:1});PDF.pw=v1.width;PDF.ph=v1.height;
-  if(PDF.fit)PDF.zoom=fitZoom(PDF.fit);
-  sizeAll();PDF.sz=stage.clientWidth+'x'+stage.clientHeight;drawAnn();pdfInk.clearTemp();updNav();
-  const q=fitDpr(PDF_WANT,PDF.pw*PDF.zoom,PDF.ph*PDF.zoom,PDF_MAX);
-  const vp=page.getViewport({scale:PDF.zoom*q}),off=document.createElement('canvas');
-  off.width=Math.round(vp.width);off.height=Math.round(vp.height);
-  try{PDF.rt&&PDF.rt.cancel()}catch{}
-  PDF.rt=page.render({canvasContext:off.getContext('2d',{alpha:false}),viewport:vp});
-  try{await PDF.rt.promise}catch{off.width=off.height=0;if(my===PDF.tok)$('#pdfBusy').classList.remove('on');return}
-  if(my!==PDF.tok){off.width=off.height=0;return}
-  pcv.width=off.width;pcv.height=off.height;
-  pcv.getContext('2d').drawImage(off,0,0);paperTone(off);
-  $('#pdfBusy').classList.remove('on');
-  if(!keep)stage.scrollTop=0;
-  if(PDF.rec){
-    PDF.rec.page=n;savePageSoon();
-    if(!PDF.rec.thumb){const t=document.createElement('canvas');t.width=360;t.height=Math.round(360*off.height/off.width);const c=t.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(off,0,0,t.width,t.height);PDF.rec.thumb=t.toDataURL('image/jpeg',.82)}
-  }
-  off.width=off.height=0; // تفريغ الذاكرة
-};
+if(!PDF.doc)return;n=Math.max(1,Math.min(PDF.N,n|0||1));
+const my=++PDF.tok;PDF.n=n;$('#pdfBusy').classList.add('on');
+if(PDF.rec){PDF.rec.page=n;savePageSoon()}
+const page=await PDF.doc.getPage(n);if(my!==PDF.tok)return;
+loadText(page,n);
+const v1=page.getViewport({scale:1});PDF.pw=v1.width;PDF.ph=v1.height;
+if(PDF.fit)PDF.zoom=fitZoom(PDF.fit);
+sizeAll();PDF.sz=stage.clientWidth+'x'+stage.clientHeight;drawAnn();pdfInk.clearTemp();updNav();
+if(!keep)stage.scrollTop=0;
+await paintPage(page,n)};
 
-/* ---------- خطوط العربي والخطوط غير المضمّنة في الملف ---------- */
-const baseLoad=loadPdfJs;
-loadPdfJs=async function(){
-  const lib=await baseLoad(),root='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
-  return{getDocument:o=>lib.getDocument({...o,cMapUrl:root+'cmaps/',cMapPacked:true,standardFontDataUrl:root+'standard_fonts/'})};
-};
+/* ---------- إعادة رسم الجزء الظاهر لما تتحرك في الصفحة وانت مكبّر ---------- */
+let rpT=0,rpBusy=false;
+function checkRepaint(){if(!PDF.doc||!PDF.reg||rpT||rpBusy||!$('#v-pdf').classList.contains('on'))return;
+const v=visRect(),r=PDF.reg,e=1/PDF.zoom;
+if(v.x0<r.x0-e||v.y0<r.y0-e||v.x1>r.x1+e||v.y1>r.y1+e)rpT=setTimeout(runRepaint,60)}
+async function runRepaint(){rpT=0;if(!PDF.doc||!PDF.reg)return;rpBusy=true;
+try{const n=PDF.n,pg=await PDF.doc.getPage(n);if(n===PDF.n)await paintPage(pg,n)}catch{}
+rpBusy=false;checkRepaint()}
+stage.addEventListener('scroll',checkRepaint,{passive:true});
 
-/* ---------- قلم أنعم وأدق (في الـ PDF والسبورة) ---------- */
-const baseDown=Ink.prototype.down,baseMove=Ink.prototype.move,baseUp=Ink.prototype.up;
-Ink.prototype.down=function(e){this.raw=null;baseDown.call(this,e)};
-Ink.prototype.move=function(e){
-  /* التحريك والزوم والممحاة زي ما هما */
-  if(!this.cur||this.gest||this.pan)return baseMove.call(this,e);
-  if(e.pointerType==='touch'&&this.ptrs.has(e.pointerId))this.ptrs.set(e.pointerId,[e.clientX,e.clientY]);
-  if(this.tool==='temp'){const r=this.fx.getBoundingClientRect();this.hover=[e.clientX-r.left,e.clientY-r.top]}
-  const sc=this.o.scale();
-  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
-  for(const ev of evs){
-    const [x,y]=this.o.toScene(ev.clientX,ev.clientY),p=this.cur.pts,n=p.length,lx=p[n-2],ly=p[n-1];
-    this.raw=[x,y];
-    /* تنعيم متكيّف: قوي مع الحركة البطيئة (يشيل الرعشة) وخفيف مع السريعة (من غير تأخير) */
-    const a=Math.min(1,.45+Math.hypot(x-lx,y-ly)*sc/16);
-    const sx=lx+(x-lx)*a,sy=ly+(y-ly)*a;
-    if(Math.hypot(sx-lx,sy-ly)*sc>.4)p.push(sx,sy);
-  }
-  this.loop();
-};
-Ink.prototype.up=function(e){
-  /* الخط ينتهي بالظبط مكان ما رفعت القلم */
-  if(this.cur&&this.raw&&!this.gest){const p=this.cur.pts,n=p.length;if(p[n-2]!==this.raw[0]||p[n-1]!==this.raw[1])p.push(...this.raw)}
-  this.raw=null;
-  baseUp.call(this,e);
-};
+/* ---------- حفظ الصفحة كصورة بدقة كاملة حتى لو مكبّر ---------- */
+savePng=async function(){if(!PDF.doc||!pcv.width)return;let src=pcv;
+if(PDF.reg){try{const pg=await PDF.doc.getPage(PDF.n),s=Math.min(3,Math.sqrt(MAXPX/(PDF.pw*PDF.ph)),8192/Math.max(PDF.pw,PDF.ph));
+src=document.createElement('canvas');src.width=Math.round(PDF.pw*s);src.height=Math.round(PDF.ph*s);
+await pg.render({canvasContext:src.getContext('2d',{alpha:false}),viewport:pg.getViewport({scale:s})}).promise}catch{toast('تعذر حفظ الصورة');return}}
+const w=src.width,h=src.height,o=document.createElement('canvas');o.width=w;o.height=h;const c=o.getContext('2d');
+c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(hcv,0,0,w,h);c.globalCompositeOperation='multiply';c.drawImage(src,0,0,w,h);c.globalCompositeOperation='source-over';c.drawImage(acv,0,0,w,h);
+o.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=((PDF.rec&&PDF.rec.name||'page').replace(/\.pdf$/i,''))+'-p'+PDF.n+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('اتحفظت الصفحة كصورة')})};
+
+const cp=closePdf;closePdf=async function(){PDF.reg=null;return cp.apply(this,arguments)};
 })();
 </script>
+
 </body>
 </html>
