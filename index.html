@@ -1448,5 +1448,87 @@ hydrate();$('#fsBtn').innerHTML=icon('fs');
 renderTasks();applyPreset(TMS.preset,true);tmRestore();bdFmtUI();
 go((location.hash||'#home').slice(1));
 </script>
+<!-- تحسين جودة عارض PDF والقلم: الصق الملف ده كله قبل </body> مباشرة -->
+<script>
+(()=>{
+const RAW=window.devicePixelRatio||1;
+/* دقة المطلوبة / حد أقصى لعدد البكسلات / أقصى طول لأي ضلع */
+const fitDpr=(want,w,h,maxPx)=>Math.min(want,Math.sqrt(maxPx/(w*h)),8192/Math.max(w,h));
+const PDF_WANT=Math.min(Math.max(RAW,2),3);   // صفحة الـ PDF: من 2x لحد 3x
+const INK_WANT=Math.min(Math.max(RAW,2),3);   // طبقات الكتابة
+const PDF_MAX=12e6, INK_MAX=7e6;              // لو الجهاز تقل: خليهم 8e6 و 5e6
+
+/* ---------- طبقات الكتابة بدقة أعلى ---------- */
+sizeAll=function(){
+  const w=PDF.pw*PDF.zoom,h=PDF.ph*PDF.zoom;
+  PDF.dpr=fitDpr(INK_WANT,w,h,INK_MAX);
+  wrap.style.width=w+'px';wrap.style.height=h+'px';
+  [pcv,hcv,acv,fcv].forEach(c=>{c.style.width=w+'px';c.style.height=h+'px'});
+  [hcv,acv,fcv].forEach(c=>{const W=Math.round(w*PDF.dpr),H=Math.round(h*PDF.dpr);if(c.width!==W)c.width=W;if(c.height!==H)c.height=H});
+};
+
+/* ---------- رسم الصفحة بدقة عالية ---------- */
+showPage=async function(n,keep){
+  if(!PDF.doc)return;
+  n=Math.max(1,Math.min(PDF.N,n|0||1));
+  const my=++PDF.tok;PDF.n=n;$('#pdfBusy').classList.add('on');
+  const page=await PDF.doc.getPage(n);if(my!==PDF.tok)return;
+  loadText(page,n);
+  const v1=page.getViewport({scale:1});PDF.pw=v1.width;PDF.ph=v1.height;
+  if(PDF.fit)PDF.zoom=fitZoom(PDF.fit);
+  sizeAll();PDF.sz=stage.clientWidth+'x'+stage.clientHeight;drawAnn();pdfInk.clearTemp();updNav();
+  const q=fitDpr(PDF_WANT,PDF.pw*PDF.zoom,PDF.ph*PDF.zoom,PDF_MAX);
+  const vp=page.getViewport({scale:PDF.zoom*q}),off=document.createElement('canvas');
+  off.width=Math.round(vp.width);off.height=Math.round(vp.height);
+  try{PDF.rt&&PDF.rt.cancel()}catch{}
+  PDF.rt=page.render({canvasContext:off.getContext('2d',{alpha:false}),viewport:vp});
+  try{await PDF.rt.promise}catch{off.width=off.height=0;if(my===PDF.tok)$('#pdfBusy').classList.remove('on');return}
+  if(my!==PDF.tok){off.width=off.height=0;return}
+  pcv.width=off.width;pcv.height=off.height;
+  pcv.getContext('2d').drawImage(off,0,0);paperTone(off);
+  $('#pdfBusy').classList.remove('on');
+  if(!keep)stage.scrollTop=0;
+  if(PDF.rec){
+    PDF.rec.page=n;savePageSoon();
+    if(!PDF.rec.thumb){const t=document.createElement('canvas');t.width=360;t.height=Math.round(360*off.height/off.width);const c=t.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(off,0,0,t.width,t.height);PDF.rec.thumb=t.toDataURL('image/jpeg',.82)}
+  }
+  off.width=off.height=0; // تفريغ الذاكرة
+};
+
+/* ---------- خطوط العربي والخطوط غير المضمّنة في الملف ---------- */
+const baseLoad=loadPdfJs;
+loadPdfJs=async function(){
+  const lib=await baseLoad(),root='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+  return{getDocument:o=>lib.getDocument({...o,cMapUrl:root+'cmaps/',cMapPacked:true,standardFontDataUrl:root+'standard_fonts/'})};
+};
+
+/* ---------- قلم أنعم وأدق (في الـ PDF والسبورة) ---------- */
+const baseDown=Ink.prototype.down,baseMove=Ink.prototype.move,baseUp=Ink.prototype.up;
+Ink.prototype.down=function(e){this.raw=null;baseDown.call(this,e)};
+Ink.prototype.move=function(e){
+  /* التحريك والزوم والممحاة زي ما هما */
+  if(!this.cur||this.gest||this.pan)return baseMove.call(this,e);
+  if(e.pointerType==='touch'&&this.ptrs.has(e.pointerId))this.ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(this.tool==='temp'){const r=this.fx.getBoundingClientRect();this.hover=[e.clientX-r.left,e.clientY-r.top]}
+  const sc=this.o.scale();
+  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
+  for(const ev of evs){
+    const [x,y]=this.o.toScene(ev.clientX,ev.clientY),p=this.cur.pts,n=p.length,lx=p[n-2],ly=p[n-1];
+    this.raw=[x,y];
+    /* تنعيم متكيّف: قوي مع الحركة البطيئة (يشيل الرعشة) وخفيف مع السريعة (من غير تأخير) */
+    const a=Math.min(1,.45+Math.hypot(x-lx,y-ly)*sc/16);
+    const sx=lx+(x-lx)*a,sy=ly+(y-ly)*a;
+    if(Math.hypot(sx-lx,sy-ly)*sc>.4)p.push(sx,sy);
+  }
+  this.loop();
+};
+Ink.prototype.up=function(e){
+  /* الخط ينتهي بالظبط مكان ما رفعت القلم */
+  if(this.cur&&this.raw&&!this.gest){const p=this.cur.pts,n=p.length;if(p[n-2]!==this.raw[0]||p[n-1]!==this.raw[1])p.push(...this.raw)}
+  this.raw=null;
+  baseUp.call(this,e);
+};
+})();
+</script>
 </body>
 </html>
