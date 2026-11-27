@@ -1448,11 +1448,11 @@ hydrate();$('#fsBtn').innerHTML=icon('fs');
 renderTasks();applyPreset(TMS.preset,true);tmRestore();bdFmtUI();
 go((location.hash||'#home').slice(1));
 </script>
-<!-- تحسين عارض PDF: تكبير حتى 600% مع رسم الجزء الظاهر بدقة عالية -->
+<!-- تحسين عارض PDF: تكبير حتى 600% مع رسم الجزء الظاهر بدقة فائقة وتنعيم عالي الجودة -->
 <script>
 (()=>{
-const RAW=window.devicePixelRatio||1,WANT=Math.min(Math.max(RAW,2),3),MAXPX=12e6,MAXZ=6;
-const fitDpr=(want,w,h,m)=>Math.min(want,Math.sqrt(m/(w*h)),8192/Math.max(w,h));
+const RAW=window.devicePixelRatio||1,WANT=Math.min(Math.max(RAW,2),4),MAXPX=20e6,MAXZ=6;
+const fitDpr=(want,w,h,m)=>Math.min(want,Math.sqrt(m/(w*h)),12288/Math.max(w,h));
 PDF.reg=null;PDF.pt=0;
 
 /* ---------- حد التكبير 600% ---------- */
@@ -1468,7 +1468,7 @@ bdZoom=function(ratio,px,py){const cam=BD.cam,wx=cam.x+px/cam.z,wy=cam.y+py/cam.
 function placeBase(){const z=PDF.zoom,r=PDF.reg;
 if(r){pcv.style.left=r.x0*z+'px';pcv.style.top=r.y0*z+'px';pcv.style.width=(r.x1-r.x0)*z+'px';pcv.style.height=(r.y1-r.y0)*z+'px'}
 else{pcv.style.left='0px';pcv.style.top='0px';pcv.style.width=PDF.pw*z+'px';pcv.style.height=PDF.ph*z+'px'}}
-sizeAll=function(){const w=PDF.pw*PDF.zoom,h=PDF.ph*PDF.zoom;PDF.dpr=fitDpr(WANT,w,h,7e6);
+sizeAll=function(){const w=PDF.pw*PDF.zoom,h=PDF.ph*PDF.zoom;PDF.dpr=fitDpr(WANT,w,h,14e6);
 wrap.style.width=w+'px';wrap.style.height=h+'px';
 [hcv,acv,fcv].forEach(c=>{c.style.width=w+'px';c.style.height=h+'px';const W=Math.round(w*PDF.dpr),H=Math.round(h*PDF.dpr);if(c.width!==W)c.width=W;if(c.height!==H)c.height=H});
 placeBase()};
@@ -1492,7 +1492,7 @@ try{PDF.rt&&PDF.rt.cancel()}catch{}
 const rt=PDF.rt=page.render({canvasContext:off.getContext('2d',{alpha:false}),viewport:vp});
 try{await rt.promise}catch{off.width=off.height=0;if(pt===PDF.pt)$('#pdfBusy').classList.remove('on');return false}
 if(pt!==PDF.pt||n!==PDF.n||z!==PDF.zoom){off.width=off.height=0;return false}
-PDF.reg=reg;pcv.width=off.width;pcv.height=off.height;pcv.getContext('2d').drawImage(off,0,0);placeBase();
+PDF.reg=reg;pcv.width=off.width;pcv.height=off.height;const pc=pcv.getContext('2d');pc.imageSmoothingEnabled=true;pc.imageSmoothingQuality='high';pc.drawImage(off,0,0);placeBase();
 if(!reg){paperTone(off);
 if(PDF.rec&&!PDF.rec.thumb){const t=document.createElement('canvas');t.width=360;t.height=Math.round(360*off.height/off.width);const c=t.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(off,0,0,t.width,t.height);PDF.rec.thumb=t.toDataURL('image/jpeg',.82)}}
 off.width=off.height=0;$('#pdfBusy').classList.remove('on');return true}
