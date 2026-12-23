@@ -1,27 +1,111 @@
-const PDF={dpr:DPR,sz:'',doc:null,id:null,n:1,N:0,zoom:1,pw:612,ph:792,tok:0,fit:'w',rt:null,store:new Store(),rec:null,txt:new Map()};
-const PDFS=Object.assign({thumbs:innerWidth>=900},LS.get('sh.pdf.ui',{}));
-const PDFM={};
-const stage=$('#stage'),wrap=$('#pgWrap'),pcv=$('#pdfCv'),acv=$('#annCv'),fcv=$('#fxCv'),hcv=$('#hlCv');
-let pdfTS=Object.assign(defTS('#1d4ed8'),LS.get('sh.ts.pdf',{}));
-const pdfInk=new Ink({fx:fcv,ts:pdfTS,tool:'none',store:PDF.store,key:()=>PDF.n,under:pcv,shapeHl:s=>pdfShapeHl(s),
-toScene:(cx,cy)=>{const r=fcv.getBoundingClientRect();return[(cx-r.left)/PDF.zoom+(PDF.reg?.x0||0),(cy-r.top)/PDF.zoom+(PDF.reg?.y0||0)]},
-scale:()=>PDF.zoom,dpr:()=>PDF.dpr,applyXf:c=>xf(c),
-redrawBase:()=>drawAnnReq(),
-/* الهايلايت بيترسم على طبقة تحت الـ PDF، والباقي فوقه */
-addToBase:s=>{const c=(s.hl?hcv:acv).getContext('2d');xf(c);drawStroke(c,s)},
-changed:()=>{saveAnnSoon();updDots()},saveTS:()=>LS.set('sh.ts.pdf',pdfTS),
-onTool:t=>{fcv.style.pointerEvents=t==='none'?'none':'auto'},
-onPan:(dx,dy)=>{stage.scrollLeft-=dx;stage.scrollTop-=dy},
-onGesture:g=>{stage.scrollLeft-=g.dx;stage.scrollTop-=g.dy;if(Math.abs(g.ratio-1)>.002)zoomTo(PDF.zoom*g.ratio,false,g.cx,g.cy)}});
-fcv.style.pointerEvents='none';
-// the store is replaced per file, keep ink pointing at the current one
-Object.defineProperty(pdfInk.o,'store',{get:()=>PDF.store,configurable:true});
-const pdfTb=mkDock($('#pdfDock'),pdfInk);
-function drawAnn(){const c=acv.getContext('2d'),h=hcv.getContext('2d');[c,h].forEach(x=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,acv.width,acv.height);xf(x)});(PDF.store.pages[PDF.n]||[]).forEach(s=>{if(s.erase){drawStroke(h,s);drawStroke(c,s)}else drawStroke(s.hl?h:c,s)})}
-let annQ=0;function drawAnnReq(){if(annQ)return;annQ=requestAnimationFrame(()=>{annQ=0;drawAnn()})}
-let annT;function saveAnnSoon(){clearTimeout(annT);annT=setTimeout(saveAnn,600)}
-function saveAnn(){if(PDF.id!=null)DB.put('kv',{id:'ann:'+PDF.id,pages:PDF.store.pages})}
-async function loadPdfJs(){if(window.pdfjsLib)return window.pdfjsLib;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('offline'));document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return pdfjsLib}
+const sc=$('#stage'),doc=$('#doc'),live=$('#live'),lx=live.getContext('2d');
+const D=Math.min(devicePixelRatio||1,2.5),BASE=6e6,qid=+new URLSearchParams(location.search).get('id');
+let pdf,rec,store,pages=[],s=1,cur=null,temps=[],fade=0,busy=false,task=null,tm=0,saveT=0,now=1;
+const vis=new Set(),PDF={txt:new Map(),n:1};
+const ink={tool:'none',ts:Object.assign(defTS('#1d4ed8'),LS.get('sh.ts.pdf',{})),o:{saveTS:()=>LS.set('sh.ts.pdf',ink.ts)},
+setTool(t){this.tool=t;cur=null;sc.classList.toggle('draw',t!=='none');req();this.o.onDraw&&dock.refresh()}};
+let dock;
+const io=new IntersectionObserver(es=>{es.forEach(e=>{const p=pages[e.target.dataset.n-1];if(e.isIntersecting)vis.add(p);else{vis.delete(p);free(p)}});later()},{root:sc,rootMargin:'80% 0px'});
+function cv(cls,w,h){const c=document.createElement('canvas');c.className=cls;c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c}
+function drop(c){if(c){c.width=c.height=0;c.remove()}}
+function free(p){if(p.task){p.task.cancel();p.task=null}drop(p.base);drop(p.det);drop(p.ink);drop(p.hl);p.base=p.det=p.ink=p.hl=null;p.at=0}
+/* نأجل الرسم لحد ما السحب يهدى، عشان التمرير يفضل ناعم */
+function later(ms=90){clearTimeout(tm);tm=setTimeout(pump,ms)}
+function paintInk(p){const list=store.pages[p.n]||[],q=Math.min(D,Math.sqrt(4e6/(p.w*p.h*s*s)))*s;
+for(const [key,part] of [['hl',list.filter(k=>k.hl)],['ink',list.filter(k=>!k.hl)]]){if(!part.length){drop(p[key]);p[key]=null;continue}
+if(!p[key]){p[key]=cv(key,1,1);p.el.append(p[key])}p[key].width=p.w*q;p[key].height=p.h*q;const c=p[key].getContext('2d');c.scale(q,q);part.forEach(k=>drawStroke(c,k))}
+thumbDot(p.n)}
+async function render(p,det){const page=await pdf.getPage(p.n),v=page.getViewport({scale:1});
+if(v.width!==p.w||v.height!==p.h){p.w=v.width;p.h=v.height;p.el.style.setProperty('--w',p.w);p.el.style.setProperty('--h',p.h)}
+const z=s;let x=0,y=0,w=p.w*z,h=p.h*z,q=Math.min(D*1.25,Math.sqrt(BASE/(w*h)));
+if(det){const a=sc.getBoundingClientRect(),b=p.el.getBoundingClientRect();x=Math.max(0,a.left-b.left);y=Math.max(0,a.top-b.top);w=Math.min(b.width,a.right-b.left)-x;h=Math.min(b.height,a.bottom-b.top)-y;if(w<2||h<2)return;q=Math.min(D*1.25,Math.sqrt(BASE/(w*h)))}
+const c=cv(det?'det':'base',w*q,h*q),t=p.task=page.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:page.getViewport({scale:z*q,offsetX:-x*q,offsetY:-y*q})});
+try{await t.promise}catch{drop(c);return}finally{p.task=null}
+if(z!==s||!vis.has(p)){drop(c);return}loadText(page,p.n);
+if(det){Object.assign(c.style,{left:x/(p.w*z)*100+'%',top:y/(p.h*z)*100+'%',width:w/(p.w*z)*100+'%',height:h/(p.h*z)*100+'%'});drop(p.det);p.det=c}
+else{drop(p.base);p.base=c;p.at=z;p.low=q<D*.95;paintInk(p);if(p.n===1&&!rec.thumb){const th=cv('',360,360*p.h/p.w);th.getContext('2d').drawImage(c,0,0,th.width,th.height);rec.thumb=th.toDataURL('image/jpeg',.82);DB.put('files',rec)}}
+p.el.append(c)}
+/* رسمة واحدة في المرة: الأقرب لعينك الأول */
+async function pump(){if(busy||!pdf)return;busy=true;
+const mid=sc.getBoundingClientRect().top+sc.clientHeight/2,dist=p=>{const r=p.el.getBoundingClientRect();return r.top>mid?r.top-mid:r.bottom<mid?mid-r.bottom:0};
+const list=[...vis].sort((a,b)=>dist(a)-dist(b));let p=list.find(p=>p.at!==s),det=false;
+if(!p&&list[0]&&list[0].low&&!list[0].det){p=list[0];det=true}
+if(p){try{await render(p,det)}catch(e){console.error(e);p.at=s}}
+busy=false;if(p)later(10)}
+function setScale(n,cx,cy){n=Math.max(.3,Math.min(6,n));const a=sc.getBoundingClientRect();cx??=a.left+a.width/2;cy??=a.top+a.height/2;
+const el=(document.elementFromPoint(cx,cy)?.closest('.pg'))||pages[now-1].el,r=el.getBoundingClientRect(),fx=(cx-r.left)/r.width,fy=(cy-r.top)/r.height;
+s=n;doc.style.setProperty('--s',s);$('#zLbl').textContent=Math.round(s*100)+'%';const b=el.getBoundingClientRect();sc.scrollLeft+=b.left+fx*b.width-cx;sc.scrollTop+=b.top+fy*b.height-cy;
+temps=[];vis.forEach(p=>{p.task?.cancel();drop(p.det);p.det=null});later(150)}
+const fit=()=>setScale((sc.clientWidth-16)/pages[now-1].w);
+function sizeLive(){const r=sc.getBoundingClientRect();Object.assign(live.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});live.width=r.width*D;live.height=r.height*D}
+function onLive(p,k,al){const a=sc.getBoundingClientRect(),b=p.el.getBoundingClientRect();lx.setTransform(D*s,0,0,D*s,(b.left-a.left)*D,(b.top-a.top)*D);drawStroke(lx,k,al)}
+function frame(){fade=0;lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,live.width,live.height);
+const t=performance.now(),hold=(ink.ts.temp.hold||.5)*1000+400;if(cur?.k.temp)temps.forEach(o=>o.t=t);temps=temps.filter(o=>t-o.t<hold);temps.forEach(o=>onLive(o.p,o.k,Math.min(1,(hold-(t-o.t))/400)));
+if(cur&&ink.tool!=='eraser'){let k=cur.k;if(k.snap){k={...k,pts:k.pts.slice()};shape(cur.p,k)}onLive(cur.p,k,1)}
+if(temps.length)req()}
+function shape(p,k){PDF.n=p.n;pdfShapeHl(k)}
+const req=()=>{fade||=requestAnimationFrame(frame)};
+const pt=(p,e)=>{const r=p.el.getBoundingClientRect();return[(e.clientX-r.left)/s,(e.clientY-r.top)/s]};
+function erase(p,x,y){if(store.eraseAt(p.n,x,y,(ink.ts.eraser.s*3+6)/s))paintInk(p)}
+sc.addEventListener('pointerdown',e=>{const el=e.target.closest('.pg');const tool=ink.tool;if(tool==='none'||!el||!e.isPrimary)return;const p=pages[el.dataset.n-1],[x,y]=pt(p,e);
+sc.setPointerCapture(e.pointerId);dock.close?.();ink.o.onDraw?.();const st=ink.ts[tool],k={pts:[x,y,x+.01,y],w:(st.s*(tool==='hl'?3.5:1))/s,color:st.c,hl:tool==='hl',snap:tool==='hl'&&st.mode!=='free',temp:tool==='temp'};
+cur={p,k,id:e.pointerId};if(tool==='eraser')erase(p,x,y);req()});
+sc.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.id)return;for(const ev of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=pt(cur.p,ev);if(ink.tool==='eraser')erase(cur.p,x,y);else cur.k.pts.push(x,y)}req()});
+function end(){if(!cur)return;const{p,k}=cur;cur=null;store.grp=false;
+if(k.temp)temps.push({p,k,t:performance.now()});else if(ink.tool!=='eraser'){if(k.snap)shape(p,k);bbox(k);store.add(p.n,k);paintInk(p)}save();req()}
+sc.addEventListener('pointerup',end);sc.addEventListener('pointercancel',()=>{cur=null;store.grp=false;req()});
+/* إصبعين: تحريك وتكبير بسلاسة، والرسم بدقة بعد ما ترفع إيدك */
+let g=null;const two=e=>{const[a,b]=e.touches;return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1}};
+sc.addEventListener('touchstart',e=>{if(e.touches.length!==2)return;e.preventDefault();cur=null;temps=[];req();const m=two(e),r=doc.getBoundingClientRect();g={a:m,b:m};doc.style.transformOrigin=`${m.x-r.left}px ${m.y-r.top}px`},{passive:false});
+sc.addEventListener('touchmove',e=>{if(!g||e.touches.length!==2)return;e.preventDefault();g.b=two(e);doc.style.transform=`translate(${g.b.x-g.a.x}px,${g.b.y-g.a.y}px) scale(${g.b.d/g.a.d})`},{passive:false});
+sc.addEventListener('touchend',e=>{if(!g||e.touches.length>1)return;const{a,b}=g;g=null;doc.style.transform='';sc.scrollLeft-=b.x-a.x;sc.scrollTop-=b.y-a.y;if(Math.abs(b.d/a.d-1)>.03)setScale(s*b.d/a.d,a.x,a.y)});
+let sr=0;sc.addEventListener('scroll',()=>{temps=[];req();vis.forEach(p=>{if(p.det){drop(p.det);p.det=null}});later(120);
+sr||=requestAnimationFrame(()=>{sr=0;const a=sc.getBoundingClientRect(),y=a.top+a.height/2;for(const p of vis){const r=p.el.getBoundingClientRect();if(r.top<=y&&r.bottom+10>=y){now=p.n;ui();const m=LS.get('sh.pdf.pos',{});m[qid]=now;LS.set('sh.pdf.pos',m);break}}})},{passive:true});
+function save(){clearTimeout(saveT);saveT=setTimeout(flush,600)}
+function flush(){if(store)DB.put('kv',{id:'ann:'+qid,pages:store.pages})}
+function step(k){if(k==null)return;paintInk(pages[k-1]);save()}
+function ui(){PDF.n=now;const n=pages.length;if(document.activeElement!==$('#pNum'))$('#pNum').value=now;$('#pTot').textContent='/ '+n;$('#pMeta').textContent=`صفحة ${now} من ${n}`;
+$('#pgProg i').style.width=now/n*100+'%';$('#zLbl').textContent=Math.round(s*100)+'%';$('#pPrev').disabled=now<=1;$('#pNext').disabled=now>=n;
+$$('#thumbs .pt').forEach((d,i)=>d.classList.toggle('on',i===now-1))}
+const jump=n=>{now=Math.max(1,Math.min(pages.length,n|0||1));pages[now-1].el.scrollIntoView();ui()};
+const on=(id,f)=>{const el=$('#'+id);if(el)el.onclick=f};
+on('pUndo',()=>step(store.undo()));on('pRedo',()=>step(store.redo()));
+on('pClr',()=>{if(store.clearPage(now)){step(now);toast('اتمسحت كتابة الصفحة، تقدر تتراجع')}else toast('مفيش كتابة على الصفحة دي')});
+on('zIn',()=>setScale(s*1.25));on('zOut',()=>setScale(s/1.25));on('zFit',fit);
+on('zFitP',()=>{const p=pages[now-1];setScale(Math.min((sc.clientWidth-16)/p.w,(sc.clientHeight-20)/p.h));jump(now)});
+on('pPrev',()=>jump(now-1));on('pNext',()=>jump(now+1));$('#pNum').onchange=e=>{e.target.blur();jump(+e.target.value)};
+on('pBack',()=>{flush();setTimeout(()=>go('pdf'),120)});on('pFs',()=>$('#fsBtn').click());
+const relayout=()=>setTimeout(()=>{sizeLive();later()},250);
+on('pFocus',()=>{setFocus(!document.body.classList.contains('focus'));relayout()});
+/* المصغرات: بتترسم وقت ما تظهر بس */
+let thumbsOn=LS.get('sh.pdf.ui',{}).thumbs??innerWidth>=900,thChain=Promise.resolve();
+const tio=new IntersectionObserver(es=>es.forEach(e=>{const d=e.target;if(!e.isIntersecting||d.dataset.done)return;d.dataset.done=1;
+thChain=thChain.then(async()=>{const pg=await pdf.getPage(+d.dataset.n),v=pg.getViewport({scale:1}),c=cv('',240,240*v.height/v.width);await pg.render({canvasContext:c.getContext('2d'),viewport:pg.getViewport({scale:240/v.width})}).promise;d.prepend(c)}).catch(()=>{})}),{root:$('#thumbs')});
+function showThumbs(x){thumbsOn=x;LS.set('sh.pdf.ui',{thumbs:x});$('#thumbs').classList.toggle('on',x);$('#pThumbs').classList.toggle('on',x);relayout()}
+function thumbDot(n){$('#thumbs .pt[data-n="'+n+'"]')?.classList.toggle('has',!!store.pages[n]?.length)}
+function buildThumbs(){$('#thumbs').innerHTML=pages.map(p=>`<button class="pt" data-n="${p.n}"><i></i><span>${p.n}</span></button>`).join('');$$('#thumbs .pt').forEach(d=>{tio.observe(d);thumbDot(+d.dataset.n)});showThumbs(thumbsOn)}
+on('pThumbs',()=>showThumbs(!thumbsOn));$('#thumbs').onclick=e=>{const b=e.target.closest('.pt');if(b)jump(+b.dataset.n)};
+addEventListener('keydown',e=>{if(e.target.matches('input')||!store)return;const k={KeyP:'pen',KeyH:'hl',KeyE:'eraser',KeyT:'temp',Escape:'none'}[e.code];
+if(e.ctrlKey&&e.code==='KeyZ'){e.preventDefault();step(e.shiftKey?store.redo():store.undo())}else if(!e.ctrlKey&&k){ink.setTool(k);dock.refresh()}});
+on('pPng',async()=>{const p=pages[now-1],page=await pdf.getPage(now),q=Math.min(3,Math.sqrt(12e6/(p.w*p.h))),o=cv('',p.w*q,p.h*q),k=cv('',p.w*q,p.h*q),c=o.getContext('2d');
+await page.render({canvasContext:c,viewport:page.getViewport({scale:q})}).promise;const kc=k.getContext('2d');kc.scale(q,q);(store.pages[now]||[]).forEach(x=>drawStroke(kc,x));c.drawImage(k,0,0);
+o.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=rec.name.replace(/\.pdf$/i,'')+'-'+now+'.png';a.click()})});
+addEventListener('resize',()=>{sizeLive();later(200)});addEventListener('pagehide',flush);
+(async()=>{try{rec=await DB.get('files',qid);if(!rec)return go('pdf');
+await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';x.onload=ok;x.onerror=no;document.head.append(x)});
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const range=new pdfjsLib.PDFDataRangeTransport(rec.blob.size,null);range.requestDataRange=(a,b)=>rec.blob.slice(a,b).arrayBuffer().then(d=>range.onDataRange(a,new Uint8Array(d)));
+const C='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+pdf=await pdfjsLib.getDocument({range,rangeChunkSize:1<<19,disableAutoFetch:true,disableStream:true,isEvalSupported:false,cMapUrl:C+'cmaps/',cMapPacked:true,standardFontDataUrl:C+'standard_fonts/'}).promise;
+const saved=await DB.get('kv','ann:'+qid);store=new Store(saved&&saved.pages);
+const v=(await pdf.getPage(1)).getViewport({scale:1});s=(sc.clientWidth-16)/v.width;doc.style.setProperty('--s',s);
+const f=document.createDocumentFragment();for(let n=1;n<=pdf.numPages;n++){const el=document.createElement('div');el.className='pg pgwrap';el.dataset.n=n;el.style.setProperty('--w',v.width);el.style.setProperty('--h',v.height);f.append(el);pages.push({n,el,w:v.width,h:v.height,at:0})}
+doc.append(f);$('#pTitle').textContent=rec.name;hydrate();dock=mkDock($('#pdfDock'),ink);setFocus(true);buildThumbs();sizeLive();
+now=Math.min(LS.get('sh.pdf.pos',{})[qid]||1,pdf.numPages);ui();pages[now-1].el.scrollIntoView();pages.forEach(p=>io.observe(p.el));
+rec.last=Date.now();rec.N=pdf.numPages;DB.put('files',rec);$('#pdfBusy').classList.remove('on')
+}catch(e){console.error(e);$('#pdfBusy').textContent='تعذر فتح الملف. اتأكد من الإنترنت وإن الملف سليم'}})();
+
+/* ضبط الهايلايت على سطر الكلام */
 /* مواضع سطور النص في الصفحة (من pdf.js) عشان الهايلايت يتظبط عليها */
 async function loadText(page,n){if(PDF.txt.has(n))return;PDF.txt.set(n,[]);const doc=PDF.doc;
 try{const tc=await page.getTextContent(),vp=page.getViewport({scale:1}),out=[];
@@ -37,101 +121,3 @@ if(!best){straightStroke(s);return}
 const mid=(best.top+best.bot)/2,bh=best.bot-best.top;let top=best.top,bot=best.bot;
 for(const it of items){if(mx<it.x1||mn>it.x2)continue;if(Math.abs((it.top+it.bot)/2-mid)<bh*.4){if(it.top<top)top=it.top;if(it.bot>bot)bot=it.bot}}
 const y=(top+bot)/2;s.pts=[mn,y,mx,y];s.w=bot-top}
-/* لون الخلفية حوالين الصفحة يتاخد من لون الورقة نفسها (اللون الغالب على أطرافها) */
-function paperTone(cv){try{const w=28,h=Math.max(10,Math.round(w*cv.height/cv.width)),t=document.createElement('canvas');t.width=w;t.height=h;const c=t.getContext('2d',{willReadFrequently:true});c.drawImage(cv,0,0,w,h);const d=c.getImageData(0,0,w,h).data,B=new Map();
-for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(x>1&&x<w-2&&y>1&&y<h-2)continue;const i=(y*w+x)*4;if(d[i+3]<200)continue;const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|(d[i+2]>>4),e=B.get(k)||[0,0,0,0];e[0]+=d[i];e[1]+=d[i+1];e[2]+=d[i+2];e[3]++;B.set(k,e)}
-let best=null;B.forEach(e=>{if(!best||e[3]>best[3])best=e});if(!best)return;
-const f=.94,r=Math.round(best[0]/best[3]*f),g=Math.round(best[1]/best[3]*f),b=Math.round(best[2]/best[3]*f);
-$('#viewer').style.setProperty('--stg',`rgb(${r},${g},${b})`)}catch{}}
-let pgT;function savePageSoon(){clearTimeout(pgT);pgT=setTimeout(()=>{if(!PDF.rec)return;const p=LS.get('sh.pdf.pos',{});p[PDF.rec.id]=PDF.n;LS.set('sh.pdf.pos',p)},300)}
-function markThumb(){const box=$('#thumbs');if(!box.classList.contains('on'))return;const prev=$('.pt.cur',box);if(prev&&+prev.dataset.p===PDF.n)return;if(prev)prev.classList.remove('cur');const d=box.children[PDF.n-1];if(d){d.classList.add('cur');box.scrollTo({top:d.offsetTop-box.clientHeight/2+d.offsetHeight/2})}}
-function updDots(){$$('#thumbs .pt').forEach(d=>d.classList.toggle('has',(PDF.store.pages[d.dataset.p]||[]).some(q=>!q.erase)));updHist()}
-function updHist(){const u=$('#pUndo'),r=$('#pRedo');if(u)u.disabled=!PDF.store.u.length;if(r)r.disabled=!PDF.store.r.length}
-function updNav(){$('#pNum').value=PDF.n;$('#pTot').textContent='/ '+PDF.N;$('#pMeta').textContent='صفحة '+PDF.n+' من '+PDF.N;$('#zLbl').textContent=Math.round(PDF.zoom*100)+'%';
-$('#pgProg i').style.width=(PDF.N?PDF.n/PDF.N*100:0)+'%';$('#pPrev').disabled=PDF.n<=1;$('#pNext').disabled=PDF.n>=PDF.N;
-const ef=PDF.fit==='a'?(innerWidth>innerHeight?'p':'w'):PDF.fit;$('#zFit').classList.toggle('on',ef==='w');$('#zFitP').classList.toggle('on',ef==='p');
-stage.style.overflow=ef==='p'?'hidden':'auto';markThumb()}
-$('#zIn').onclick=()=>zoomTo(PDF.zoom*1.2);$('#zOut').onclick=()=>zoomTo(PDF.zoom/1.2);$('#zFit').onclick=()=>zoomTo(0,'w');$('#zFitP').onclick=()=>zoomTo(0,'p');
-$('#pPrev').onclick=()=>showPage(PDF.n-1);$('#pNext').onclick=()=>showPage(PDF.n+1);
-$('#pNum').onchange=e=>showPage(+e.target.value||1);
-/* تكبير بـ Ctrl + عجلة الماوس، وبإصبعين لما تكون الأداة "يد" */
-stage.addEventListener('wheel',e=>{if(!PDF.doc||!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoomTo(PDF.zoom*Math.exp(-e.deltaY*.01),false,e.clientX,e.clientY)},{passive:false});
-let pinch=null;const tdist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-stage.addEventListener('touchstart',e=>{if(e.touches.length===2&&pdfInk.tool==='none')pinch=tdist(e)},{passive:true});
-stage.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2&&pdfInk.tool==='none'){e.preventDefault();const d=tdist(e);zoomTo(PDF.zoom*d/pinch,false,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2);pinch=d}},{passive:false});
-stage.addEventListener('touchend',()=>{pinch=null});
-function setThumbs(v){PDFS.thumbs=!!v;LS.set('sh.pdf.ui',PDFS);$('#thumbs').classList.toggle('on',PDFS.thumbs);$('#pThumbs').classList.toggle('on',PDFS.thumbs);markThumb();setTimeout(()=>PDFM.refit(),80)}
-const TH={obs:null,q:[],busy:false,doc:null};
-function buildThumbs(){const box=$('#thumbs');box.innerHTML='';TH.doc=PDF.doc;TH.q=[];
-for(let i=1;i<=PDF.N;i++){const d=document.createElement('button');d.className='pt';d.dataset.p=i;d.innerHTML='<div class="tc"><canvas></canvas></div><span>'+i+'</span><u></u>';box.appendChild(d)}
-if(TH.obs)TH.obs.disconnect();
-TH.obs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){TH.obs.unobserve(en.target);TH.q.push(en.target);pumpThumbs()}})},{root:box,rootMargin:'300px'});
-$$('.pt',box).forEach(d=>TH.obs.observe(d));updDots()}
-/* المصغرات بتستنى لحد ما الصفحة الحالية تخلص رسم وبتشتغل بالتدريج */
-async function pumpThumbs(){if(TH.busy)return;TH.busy=true;const doc=TH.doc;
-while(TH.q.length&&doc===PDF.doc){while($('#pdfBusy').classList.contains('on')&&doc===PDF.doc)await new Promise(r=>setTimeout(r,200));await new Promise(r=>setTimeout(r,80));if(doc!==PDF.doc||!TH.q.length)break;const d=TH.q.shift();try{const pg=await doc.getPage(+d.dataset.p),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:130/v0.width*DPR}),cv=$('canvas',d);cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);$('.tc',d).style.aspectRatio='auto';await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}catch{}}
-TH.busy=false;if(TH.q.length&&TH.doc===PDF.doc)pumpThumbs()}
-$('#thumbs').addEventListener('click',e=>{const b=e.target.closest('.pt');if(!b)return;showPage(+b.dataset.p);if(innerWidth<=700)setThumbs(false)});
-$('#pdfTb').addEventListener('click',e=>{const t=id=>e.target.closest('#'+id);
-if(t('pBack'))closePdf();else if(t('pUndo'))doUndo(false);else if(t('pRedo'))doUndo(true);
-else if(t('pThumbs'))setThumbs(!PDFS.thumbs);else if(t('pFocus'))setFocus(!document.body.classList.contains('focus'));else if(t('pPng'))savePng();
-else if(t('pFs'))$('#fsBtn').click();
-else if(t('pClr')){if(PDF.store.clearPage(PDF.n)){pdfInk.clearTemp();drawAnn();saveAnnSoon();updDots();toast('اتمسحت كتابة الصفحة — تقدر تتراجع')}else toast('مفيش كتابة على الصفحة دي')}});
-function doUndo(redo){const st=PDF.store;if(PDF.id==null)return;const k=redo?st.redo():st.undo();if(k==null)return;if(+k!==PDF.n)showPage(+k);else drawAnn();saveAnnSoon();updDots()}
-/* ===== محرك العرض: بيرسم الجزء الظاهر بس بدقة الشاشة الكاملة (خفيف وحاد مهما كبّرت) ===== */
-const Q=Math.min(Math.max(window.devicePixelRatio||1,2),3),MAXPX=12e6,MAXZ=8,layers=[pcv,hcv,acv,fcv];
-PDF.reg=null;PDF.pt=0;
-function xf(c){const k=PDF.dpr*PDF.zoom;c.setTransform(k,0,0,k,-(PDF.reg?.x0||0)*k,-(PDF.reg?.y0||0)*k)}
-function fitZoom(mode){if(mode==='a')mode=innerWidth>innerHeight?'p':'w';const s=getComputedStyle(stage),aw=(stage.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight))/PDF.pw,ah=(stage.clientHeight-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom))/PDF.ph;return Math.max(.2,Math.min(MAXZ,mode==='p'?Math.min(aw,ah):aw))}
-function place(){const z=PDF.zoom,r=PDF.reg||{x0:0,y0:0,x1:PDF.pw,y1:PDF.ph};wrap.style.width=PDF.pw*z+'px';wrap.style.height=PDF.ph*z+'px';
-[...layers,pdfInk.live].forEach(c=>{Object.assign(c.style,{left:r.x0*z+'px',top:r.y0*z+'px',width:(r.x1-r.x0)*z+'px',height:(r.y1-r.y0)*z+'px'})})}
-function visRect(){const s=stage.getBoundingClientRect(),w=wrap.getBoundingClientRect(),z=PDF.zoom;return{x0:Math.max(0,s.left-w.left)/z,y0:Math.max(0,s.top-w.top)/z,x1:Math.min(w.width,s.right-w.left)/z,y1:Math.min(w.height,s.bottom-w.top)/z}}
-function region(){const z=PDF.zoom,w=PDF.pw*z,h=PDF.ph*z;if(w*h*Q*Q<=MAXPX&&Math.max(w,h)*Q<=8192)return null;
-const v=visRect(),mx=(v.x1-v.x0)*.2,my=(v.y1-v.y0)*.2;return{x0:Math.max(0,v.x0-mx),y0:Math.max(0,v.y0-my),x1:Math.min(PDF.pw,v.x1+mx),y1:Math.min(PDF.ph,v.y1+my)}}
-async function paint(page,n,preview){
-const id=++PDF.pt,z=PDF.zoom,reg=region(),r=reg||{x0:0,y0:0,x1:PDF.pw,y1:PDF.ph},w=(r.x1-r.x0)*z,h=(r.y1-r.y0)*z;if(w<1||h<1)return;
-const q=preview?1:Math.min(Q,Math.sqrt(MAXPX/(w*h)),8192/Math.max(w,h)),off=document.createElement('canvas');
-off.width=Math.max(1,Math.round(w*q));off.height=Math.max(1,Math.round(h*q));
-try{PDF.rt&&PDF.rt.cancel()}catch{}
-PDF.rt=page.render({canvasContext:off.getContext('2d',{alpha:false}),viewport:page.getViewport({scale:z*q,offsetX:-r.x0*z*q,offsetY:-r.y0*z*q})});
-try{await PDF.rt.promise}catch{off.width=off.height=0;return}
-if(id!==PDF.pt||n!==PDF.n||z!==PDF.zoom){off.width=off.height=0;return}
-PDF.reg=reg;PDF.dpr=q;place();
-layers.forEach(c=>{if(c.width!==off.width||c.height!==off.height){c.width=off.width;c.height=off.height}});
-pcv.getContext('2d').drawImage(off,0,0);drawAnn();pdfInk.fxHas=true;pdfInk.render();
-if(!reg){paperTone(off);if(!preview&&PDF.rec&&!PDF.rec.thumb){const t=document.createElement('canvas');t.width=360;t.height=Math.round(360*off.height/off.width);t.getContext('2d').drawImage(off,0,0,t.width,t.height);PDF.rec.thumb=t.toDataURL('image/jpeg',.82);DB.put('files',PDF.rec)}}
-off.width=off.height=0;return true}
-async function showPage(n,keep){if(!PDF.doc)return;n=Math.max(1,Math.min(PDF.N,n|0||1));const my=++PDF.tok,fresh=n!==PDF.n||!keep;PDF.n=n;$('#pdfBusy').classList.add('on');savePageSoon();
-const page=await PDF.doc.getPage(n);if(my!==PDF.tok)return;loadText(page,n);
-const v=page.getViewport({scale:1});PDF.pw=v.width;PDF.ph=v.height;if(PDF.fit)PDF.zoom=fitZoom(PDF.fit);
-if(fresh){PDF.reg=null;pdfInk.clearTemp();[hcv,acv,fcv].forEach(c=>c.getContext('2d').clearRect(0,0,1e5,1e5));[hcv,acv,fcv].forEach(c=>{c.width=c.width})}
-place();if(!keep)stage.scrollTop=0;PDF.sz=stage.clientWidth+'x'+stage.clientHeight;updNav();
-if(fresh)await paint(page,n,true); /* معاينة فورية وبعدها النسخة الحادة */
-if(my!==PDF.tok)return;await paint(page,n);if(my===PDF.tok)$('#pdfBusy').classList.remove('on')}
-function zoomTo(z,fit,ax,ay){if(!PDF.doc)return;const old=PDF.zoom;PDF.fit=fit||false;PDF.zoom=fit?fitZoom(fit):Math.max(.2,Math.min(MAXZ,z));place();updNav();
-if(!fit&&ax!=null){const r=stage.getBoundingClientRect(),f=PDF.zoom/old;stage.scrollLeft=(stage.scrollLeft+ax-r.left)*f-(ax-r.left);stage.scrollTop=(stage.scrollTop+ay-r.top)*f-(ay-r.top)}
-clearTimeout(zT);zT=setTimeout(()=>showPage(PDF.n,true),120)}
-let rpT=0,zT;stage.addEventListener('scroll',()=>{if(!PDF.reg||rpT)return;rpT=setTimeout(async()=>{rpT=0;const v=visRect(),r=PDF.reg;
-if(r&&!pdfInk.cur&&(v.x0<r.x0||v.y0<r.y0||v.x1>r.x1||v.y1>r.y1)){const n=PDF.n;await paint(await PDF.doc.getPage(n),n)}},90)},{passive:true});
-async function savePng(){if(!PDF.doc)return;const pg=await PDF.doc.getPage(PDF.n),s=Math.min(4,Math.sqrt(16e6/(PDF.pw*PDF.ph)));
-const mk=()=>{const c=document.createElement('canvas');c.width=Math.round(PDF.pw*s);c.height=Math.round(PDF.ph*s);return c},o=mk(),hl=mk(),ink=mk(),c=o.getContext('2d');
-await pg.render({canvasContext:c,viewport:pg.getViewport({scale:s})}).promise;
-const hc=hl.getContext('2d'),ic=ink.getContext('2d');hc.scale(s,s);ic.scale(s,s);(PDF.store.pages[PDF.n]||[]).forEach(k=>{if(k.erase){drawStroke(hc,k);drawStroke(ic,k)}else drawStroke(k.hl?hc:ic,k)});
-c.globalCompositeOperation='multiply';c.drawImage(hl,0,0);c.globalCompositeOperation='source-over';c.drawImage(ink,0,0);
-o.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=PDF.rec.name.replace(/\.pdf$/i,'')+'-p'+PDF.n+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)})}
-/* فتح الملفات التقيلة: pdf.js بيطلب الأجزاء اللي محتاجها بس من الملف بدل ما يحمّله كله في الرام */
-async function openRec(id){let rec;try{rec=await DB.get('files',id);if(!rec)return go('pdf');const lib=await loadPdfJs();
-const range=new lib.PDFDataRangeTransport(rec.blob.size,null);
-range.requestDataRange=(a,b)=>rec.blob.slice(a,b).arrayBuffer().then(d=>range.onDataRange(a,new Uint8Array(d)));
-const cdn='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
-PDF.doc=await lib.getDocument({range,rangeChunkSize:1<<20,disableAutoFetch:true,disableStream:true,isEvalSupported:false,cMapUrl:cdn+'cmaps/',cMapPacked:true,standardFontDataUrl:cdn+'standard_fonts/'}).promise
-}catch(e){console.error(e);toast('تعذر فتح الملف. اتأكد من الإنترنت وإن الملف سليم');return}
-const saved=await DB.get('kv','ann:'+id);PDF.store=new Store(saved&&saved.pages);PDF.id=id;PDF.rec=rec;PDF.N=PDF.doc.numPages;PDF.fit='w';PDF.txt=new Map();
-const start=LS.get('sh.pdf.pos',{})[id]||rec.page||1;rec.last=Date.now();rec.N=PDF.N;$('#pTitle').textContent=rec.name;document.title=rec.name;
-pdfInk.tool='none';fcv.style.pointerEvents='none';pdfTb.refresh();setFocus(true);buildThumbs();setThumbs(PDFS.thumbs);PDF.n=0;await showPage(Math.min(start,PDF.N));DB.put('files',rec)}
-function closePdf(){clearTimeout(annT);saveAnn();setTimeout(()=>go('pdf'),150)}
-PDFM.refit=()=>{if(PDF.doc)showPage(PDF.n,true)};
-addEventListener('resize',()=>{clearTimeout(zT);zT=setTimeout(PDFM.refit,150)});
-addEventListener('pagehide',saveAnn);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveAnn()});
-const qid=new URLSearchParams(location.search).get('id');if(qid)openRec(+qid);else go('pdf');
-
