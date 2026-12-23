@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>منصة المذاكرة — ثانية بكالوريا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="lang.css">
+</head>
+<body data-page="lang">
+<header class="top">
+  <div class="logo"><i>م</i><b>منصة المذاكرة</b></div>
+  <nav>
+    <button data-go="home"><svg data-i="home"></svg><span>الرئيسية</span></button>
+    <button data-go="tasks"><svg data-i="tasks"></svg><span>المهام</span></button>
+    <button data-go="timer"><svg data-i="timer"></svg><span>المؤقت</span></button>
+    <button data-go="pdf"><svg data-i="pdf"></svg><span>عارض PDF</span></button>
+    <button data-go="board"><svg data-i="board"></svg><span>السبورة</span></button>
+    <button data-go="lang"><svg data-i="lang"></svg><span>اللغات</span></button>
+  </nav>
+  <button class="iconbtn" id="fsBtn" title="ملء الشاشة"><svg data-i="fs"></svg></button>
+</header>
+
+<section class="view on" id="v-lang">
+  <h1>اللغات</h1><p class="sub">اكتب كلمة أو جملة كاملة بالعربي أو الإنجليزي — هتطلع الترجمة، وكل كلمة بمعناها وحرف الجر بتاعها، وتسمع النطق.</p>
+  <div class="card lgbox">
+    <form class="lgsearch" id="lgForm">
+      <input id="lgQ" dir="auto" placeholder="اكتب كلمة أو جملة بالعربي أو الإنجليزي…" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200">
+      <button class="btn pri">بحث</button>
+    </form>
+    <div class="lgopts">
+      <div class="lgopt"><span class="lbl">سرعة النطق</span><div class="seg" id="lgSpeed"><button data-s="slow">بطيء</button><button data-s="fast">سريع</button></div></div>
+      <div class="lgopt"><span class="lbl">اللهجة</span><div class="seg" id="lgAcc"><button data-a="us">أمريكي</button><button data-a="uk">بريطاني</button></div></div>
+    </div>
+    <div class="lgrec" id="lgRec"></div>
+  </div>
+  <div class="lgres" id="lgOut"></div>
+</section>
+<div id="toast"></div>
+<div class="p-banner" id="pBanner" role="alert"><span></span><button type="button">تمام</button></div>
+<script src="common.js"></script>
+<script src="data.js"></script>
+<script src="prayer.js"></script>
+<script src="lang.js"></script>
+</body>
+</html>

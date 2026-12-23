@@ -1,0 +1,31 @@
+:root{--top:56px;--bg:#f4f5fb;--surface:#fff;--text:#161a2b;--muted:#6b7280;--line:#e4e6f0;--brand:#4f46e5;--brand2:#7c3aed;--ok:#16a34a;--r:16px;--shadow:0 1px 2px rgba(20,24,50,.05),0 6px 20px rgba(20,24,50,.06)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f111a;--surface:#181b28;--text:#eceefb;--muted:#9aa1b8;--line:#2a2e42;--brand:#7c7cff;--brand2:#a78bfa;--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25)}}
+body.focus{--top:0px}
+body.focus .top{display:none}
+body.focus{overflow:hidden}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input{font:inherit;color:inherit}
+svg{width:20px;height:20px;flex:none}
+.top{height:var(--top);display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+.logo{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:#fff;font-style:normal;font-size:15px}
+nav{display:flex;gap:4px;margin-inline:auto;overflow-x:auto}
+nav button{display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:11px;font-weight:600;font-size:14px;color:var(--muted);white-space:nowrap}
+nav button:hover{background:var(--bg)}
+nav button.on{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand)}
+.iconbtn{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface)}
+.iconbtn:hover{background:var(--bg)}
+@media(max-width:760px){nav button span{display:none}nav button{padding:9px 12px}.logo b{display:none}}
+.view{display:none;max-width:1100px;margin:0 auto;padding:22px 16px 40px}
+.view.on{display:block}
+.view.full{max-width:none;padding:0}
+.view.full.on{display:flex;flex-direction:column;height:calc(100vh - var(--top));height:calc(100dvh - var(--top))}
+h1{font-size:26px;margin:0 0 2px;font-weight:800}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+/* performance: no blur layers (tablet fullscreen lag fix) */
+.dock,.opts,.pnav,.bdpill,.bdbg{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#v-pdf,#v-board{--glass:var(--surface)}

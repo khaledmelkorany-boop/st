@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>منصة المذاكرة — ثانية بكالوريا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="tools.css">
+<link rel="stylesheet" href="board.css">
+</head>
+<body data-page="board">
+<header class="top">
+  <div class="logo"><i>م</i><b>منصة المذاكرة</b></div>
+  <nav>
+    <button data-go="home"><svg data-i="home"></svg><span>الرئيسية</span></button>
+    <button data-go="tasks"><svg data-i="tasks"></svg><span>المهام</span></button>
+    <button data-go="timer"><svg data-i="timer"></svg><span>المؤقت</span></button>
+    <button data-go="pdf"><svg data-i="pdf"></svg><span>عارض PDF</span></button>
+    <button data-go="board"><svg data-i="board"></svg><span>السبورة</span></button>
+    <button data-go="lang"><svg data-i="lang"></svg><span>اللغات</span></button>
+  </nav>
+  <button class="iconbtn" id="fsBtn" title="ملء الشاشة"><svg data-i="fs"></svg></button>
+</header>
+
+<section class="view on full" id="v-board">
+  <div id="bdStage">
+    <canvas id="bdBase"></canvas><canvas id="bdFx"></canvas>
+    <div class="dockwrap" id="bdDock"></div>
+    <div class="bdpill" id="bdView">
+      <button id="bBg" title="الخلفية والنمط"><svg data-i="bgi"></svg></button>
+      <button id="bPng" title="حفظ السبورة كصورة"><svg data-i="img"></svg></button>
+      <i class="sep"></i>
+      <button id="bFocus" title="وضع التركيز — يخفي الشريط العلوي"><svg data-i="focus"></svg></button>
+      <button id="bFs" title="ملء الشاشة"><svg data-i="fs"></svg></button>
+    </div>
+    <div class="bdbg" id="bdBgPop" hidden>
+      <div><h4>نمط الورقة</h4><div class="pats" id="bdPat"><button class="pat" data-v="grid"><i></i>مربعات</button><button class="pat" data-v="dots"><i></i>نقاط</button><button class="pat" data-v="lines"><i></i>خطوط</button><button class="pat" data-v="plain"><i></i>سادة</button></div></div>
+      <div><h4>لون الخلفية</h4><div class="bgsws" id="bdBg"><button class="bgsw" data-v="white"><i style="background:#fff"></i>أبيض</button><button class="bgsw" data-v="cream"><i style="background:#fbf5e6"></i>ورقي</button><button class="bgsw" data-v="black"><i style="background:#15171a"></i>أسود</button><button class="bgsw" data-v="green"><i style="background:#1f4d3a"></i>أخضر</button></div></div>
+    </div>
+    <div class="bdpill" id="bdZoom"><button id="bzOut" title="تصغير">−</button><span id="bzLbl">100%</span><button id="bzIn" title="تكبير">+</button><i class="sep"></i><button id="bzFit" title="عرض كل المحتوى" style="font-size:12px">الكل</button><button id="bzHome" title="العودة للبداية">⌂</button></div>
+    <div class="bdpill" id="bdHist"><button id="bUndo" title="تراجع (Ctrl+Z)"><svg data-i="undo"></svg></button><button id="bRedo" title="إعادة (Ctrl+Shift+Z)"><svg data-i="redo"></svg></button><i class="sep"></i><button id="bClear" title="مسح السبورة"><svg data-i="trash"></svg></button></div>
+    <div class="bdhint" id="bdHint">مساحة بلا نهاية: تنقّل بإصبعين أو عجلة الماوس أو Space + سحب. زر اليد لوضع التحريك بإصبع واحد.</div>
+  </div>
+</section>
+<div id="toast"></div>
+<div class="p-banner" id="pBanner" role="alert"><span></span><button type="button">تمام</button></div>
+<script src="common.js"></script>
+<script src="data.js"></script>
+<script src="prayer.js"></script>
+<script src="ink.js"></script>
+<script src="tools.js"></script>
+<script src="keys.js"></script>
+<script src="board.js"></script>
+</body>
+</html>

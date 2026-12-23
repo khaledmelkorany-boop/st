@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>منصة المذاكرة — ثانية بكالوريا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="tasks.css">
+</head>
+<body data-page="tasks">
+<header class="top">
+  <div class="logo"><i>م</i><b>منصة المذاكرة</b></div>
+  <nav>
+    <button data-go="home"><svg data-i="home"></svg><span>الرئيسية</span></button>
+    <button data-go="tasks"><svg data-i="tasks"></svg><span>المهام</span></button>
+    <button data-go="timer"><svg data-i="timer"></svg><span>المؤقت</span></button>
+    <button data-go="pdf"><svg data-i="pdf"></svg><span>عارض PDF</span></button>
+    <button data-go="board"><svg data-i="board"></svg><span>السبورة</span></button>
+    <button data-go="lang"><svg data-i="lang"></svg><span>اللغات</span></button>
+  </nav>
+  <button class="iconbtn" id="fsBtn" title="ملء الشاشة"><svg data-i="fs"></svg></button>
+</header>
+
+<section class="view on" id="v-tasks">
+  <div class="t-top">
+    <div><h1>المهام</h1><p class="sub">اكتب مهامك لكل مادة وعلّم اللي خلصته.</p></div>
+    <div class="seg" id="tkMode" role="group" aria-label="نوع المذاكرة"><button data-m="center">سنتر</button><button data-m="online">أونلاين</button></div>
+  </div>
+  <div id="tkRoot"></div>
+  <div class="t-undo" id="tkUndo" role="status" aria-live="polite"><span></span><button type="button">تراجع</button></div>
+</section>
+<div id="toast"></div>
+<div class="p-banner" id="pBanner" role="alert"><span></span><button type="button">تمام</button></div>
+<script src="common.js"></script>
+<script src="data.js"></script>
+<script src="prayer.js"></script>
+<script src="tasks.js"></script>
+</body>
+</html>
