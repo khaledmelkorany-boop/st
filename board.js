@@ -59,3 +59,6 @@ let bdLoaded=false;
 BDM.enter=async()=>{BDM.resize();if(!bdLoaded){bdLoaded=true;const s=await DB.get('kv','board');if(s){BD.store=new Store(s.pages);BD.cam=Object.assign(BD.cam,s.cam||{});BD.bg=s.bg||'white';BD.pat=s.pat||'grid';bdAdaptPen()}bdFmtUI();bdReq()}
 setTimeout(()=>{$('#bdHint').style.opacity=0},7000)};
 bdFmtUI();BDM.enter();addEventListener('resize',()=>BDM.resize());
+/* لو جاي من ملف، زر يرجعك له */
+const fromId=new URLSearchParams(location.search).get('from');
+if(fromId){$('#bdFile').hidden=false;$('#bFile').onclick=async()=>{clearTimeout(bdT);await DB.put('kv',{id:'board',pages:BD.store.pages,cam:BD.cam,bg:BD.bg,pat:BD.pat});nav('viewer.html?id='+encodeURIComponent(fromId))}}

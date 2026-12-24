@@ -1,0 +1,16 @@
+/* الصفحة الرئيسية للعارض */
+#v-pdf #lib{max-width:960px;margin:0 auto;padding:14px 14px 40px;width:100%}
+#lib .lhead{background:#14213d;color:#fff;border-radius:24px;padding:22px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:0 0 14px}
+#lib .lhead h1{font-size:28px;font-weight:800;margin:0}#lib .lhead .sub{color:#b8c2de;margin:4px 0 0}
+#lib #pickBtn{background:#ffd23f;color:#14213d;border:0;box-shadow:none;border-radius:14px;padding:13px 22px;font-weight:800;justify-content:center}
+#lib .drop{padding:14px;margin:0 0 14px;border-radius:18px;min-height:0}
+#lib .drop .di{display:none}
+@media(hover:none){#lib .drop{display:none}}
+#lib .cont.on{display:flex;gap:16px;align-items:center;padding:14px;border-radius:20px;border-inline-start:6px solid #ffd23f;cursor:pointer;margin:0 0 20px}
+#lib .cont .cov{width:96px;flex:none;aspect-ratio:3/4}
+#lib .cont .ci{flex:1;min-width:0}
+#lib .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+#lib .fcard{padding:8px;border-radius:16px;position:relative;cursor:pointer;min-width:0}
+#lib .fcard .cov{width:100%;aspect-ratio:3/4;border-radius:10px;background-size:cover;background-position:top}
+#lib .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){#lib #pickBtn{width:100%}}

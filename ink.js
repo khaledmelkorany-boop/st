@@ -49,7 +49,7 @@ setTool(t){this.tool=t;this.cur=null;this.clearLive();this.hover=null;this.fx.st
 gi(){const a=[...this.ptrs.values()];const [p,q]=a;return{cx:(p[0]+q[0])/2,cy:(p[1]+q[1])/2,d:Math.hypot(p[0]-q[0],p[1]-q[1])||1}}
 cancel(){this.cur=null;this.clearLive();if(this.erasing){this.erasing=false;if(this.er){bbox(this.er);this.er=null}this.o.store.grp=false;this.o.redrawBase()}}
 down(e){const f=this.fx;
-if(e.pointerType==='touch'){this.ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(this.ptrs.size===2){this.cancel();this.gest=this.gi();try{f.setPointerCapture(e.pointerId)}catch{}return}if(this.ptrs.size>2)return}
+if(e.pointerType==='touch'){this.ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(this.ptrs.size===2){this.cancel();this.gest=this.gi();this.near=this.gest.d<TWO_NEAR;try{f.setPointerCapture(e.pointerId)}catch{}return}if(this.ptrs.size>2)return}
 const panBtn=e.button===1||e.button===2||(this.o.space&&this.o.space());
 if(panBtn||(this.tool==='none'&&this.o.handPan)){this.pan=[e.clientX,e.clientY,e.pointerId];try{f.setPointerCapture(e.pointerId)}catch{}e.preventDefault();return}
 if(this.tool==='none')return;
@@ -61,7 +61,7 @@ else{this.cur={color:st.c||'#ff1a1a',w:st.s*(t==='hl'?3.5:1)/sc,hl:t==='hl',snap
 this.loop()}
 move(e){
 if(e.pointerType==='touch'&&this.ptrs.has(e.pointerId))this.ptrs.set(e.pointerId,[e.clientX,e.clientY]);
-if(this.gest){const g=this.gi();this.o.onGesture({dx:g.cx-this.gest.cx,dy:g.cy-this.gest.cy,ratio:g.d/this.gest.d,cx:g.cx,cy:g.cy});this.gest=g;return}
+if(this.gest){const g=this.gi();this.o.onGesture({dx:g.cx-this.gest.cx,dy:g.cy-this.gest.cy,ratio:this.near?1:g.d/this.gest.d,cx:g.cx,cy:g.cy});this.gest=g;return}
 if(this.pan&&e.pointerId===this.pan[2]){this.o.onPan(e.clientX-this.pan[0],e.clientY-this.pan[1]);this.pan[0]=e.clientX;this.pan[1]=e.clientY;return}
 const hv=this.tool==='eraser'?e.pointerType!=='touch':this.tool==='temp'&&(e.pointerType!=='touch'||!!this.cur);
 if(hv){const r=this.fx.getBoundingClientRect();this.hover=[e.clientX-r.left,e.clientY-r.top]}
@@ -96,6 +96,9 @@ if(this.temp.length){const age=now-this.tempLast,hold=((this.ts.temp&&this.ts.te
 if(this.cur&&this.cur.temp)drawStroke(c,this.cur,1);
 if(this.hover&&this.tool==='temp'){const st=this.ts.temp,d=this.d(),x=this.hover[0]*d,y=this.hover[1]*d,r=Math.max(2,st.s/2)*d;c.setTransform(1,0,0,1,0,0);c.fillStyle=st.c||'#ff1a1a';c.beginPath();c.arc(x,y,r*1.05+1.5*d,0,6.2832);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,y,r*.45,0,6.2832);c.fill()}
 if(this.hover&&this.tool==='eraser'){const d=this.d();c.setTransform(1,0,0,1,0,0);c.beginPath();c.arc(this.hover[0]*d,this.hover[1]*d,(this.ts.eraser.s*3+6)*d,0,6.2832);c.lineWidth=1.5*d;c.strokeStyle='rgba(120,120,120,.9)';c.stroke()}}}
+
+/* لو المسافة بين الصباعين وقت ما ينزلوا أقل من كده يبقوا لازقين: تحريك بس من غير تكبير. كبّر الرقم لو صوابعك مش بتتلقط */
+const TWO_NEAR=140;
 
 /* ---------- shared toolbar ---------- */
 const COLORS=['#111827','#ef4444','#f97316','#facc15','#22c55e','#3b82f6','#8b5cf6','#ec4899','#ffffff'];

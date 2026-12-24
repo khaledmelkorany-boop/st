@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="tools.css">
 <link rel="stylesheet" href="pdf.css">
+<link rel="stylesheet" href="lib.css">
 <link rel="prefetch" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
 <link rel="prefetch" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js">
 </head>
@@ -28,7 +29,7 @@
 
 <section class="view on full" id="v-pdf">
   <div id="lib">
-    <div class="lhead"><div><h1>عارض PDF</h1><p class="sub">ملفاتك محفوظة على الجهاز دا، وكتابتك عليها بتتحفظ تلقائياً.</p></div><button class="btn pri" id="pickBtn"><svg data-i="open"></svg>فتح ملف PDF</button></div>
+    <div class="lhead"><div><h1>مكتبتك</h1><p class="sub">افتح ملزمتك واكتب عليها، وكل حاجة بتتحفظ على جهازك.</p></div><button class="btn pri" id="pickBtn"><svg data-i="open"></svg>فتح ملف PDF</button></div>
     <div class="drop" id="drop" role="button" tabindex="0"><div class="di"><svg data-i="pdf"></svg></div><b>اسحب ملف PDF وسيبه هنا</b><small>أو اضغط لاختيار ملف من جهازك</small><input type="file" id="pickIn" accept="application/pdf,.pdf" multiple hidden></div>
     <div class="card cont" id="cont"></div>
     <div class="lsec" id="lsec"><h2>ملفاتك</h2><input class="search" id="libQ" type="search" placeholder="ابحث في ملفاتك…"></div>

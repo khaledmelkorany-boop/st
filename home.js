@@ -17,7 +17,7 @@ return`<button class="h-sub" style="--c:${cc}" data-hsub="${id}"><span class="h-
 $('#hTasks').textContent=t?`${d} من ${t} مكتملة`:'ابدأ بإضافة مهامك';$('#hTasksV').textContent=left||'';
 renderPray();DB.all('files').then(f=>{if(f.length)$('#hPdf').textContent=`${f.length} ملف حديث`})}
 $('#v-home').addEventListener('click',e=>{let b;
-if(b=e.target.closest('[data-hstart]')){TMS.subj=b.dataset.hstart;LS.set('sh.timer',TMS);location.href='timer.html?start=1';return}
+if(b=e.target.closest('[data-hstart]')){TMS.subj=b.dataset.hstart;LS.set('sh.timer',TMS);nav('timer.html?start=1');return}
 if(b=e.target.closest('[data-hdone]')){const x=TK.data[b.dataset.m][b.dataset.k].find(t=>String(t.id)===b.dataset.hdone);if(x){x.d=true;saveTK();renderHome()}return}
 if(b=e.target.closest('[data-hsub]')){const k=b.dataset.hsub,rem=m=>TK.data[m][k].filter(x=>!x.d).length,o=TK.mode==='center'?'online':'center';
 if(!rem(TK.mode)&&rem(o))TK.mode=o;TK.sel=k;saveTK();go('tasks')}});

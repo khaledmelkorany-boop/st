@@ -1,5 +1,5 @@
 const PDFM={};
-const openRec=id=>{location.href='viewer.html?id='+encodeURIComponent(id)};
+const openRec=id=>{nav('viewer.html?id='+encodeURIComponent(id))};
 async function addFiles(files){let last=null;for(const f of files){if(!/pdf$/i.test(f.name)&&f.type!=='application/pdf')continue;const all=await DB.all('files');let rec=all.find(r=>r.name===f.name&&r.size===f.size);
 if(rec){rec.last=Date.now();await DB.put('files',rec);last=rec.id}else{const id=await DB.put('files',{name:f.name,size:f.size,added:Date.now(),last:Date.now(),blob:f,page:1,thumb:''});last=id}}
 if(last==null){toast('اختار ملف PDF');return}
@@ -24,3 +24,4 @@ const dz=$('#drop');dz.addEventListener('click',e=>{if(e.target.id!=='pickIn')$(
 PDFM.enter=()=>{if(!PDF.doc)renderLib();else showPage(PDF.n,true)};
 
 navigator.storage?.persist?.();renderLib();
+navigator.serviceWorker?.register('sw.js').catch(()=>{});

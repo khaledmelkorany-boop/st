@@ -49,12 +49,25 @@ $('#fsBtn').onclick=async()=>{const d=document,el=d.documentElement,inFs=d.fulls
 const fail=()=>toast('ملء الشاشة مش متاح هنا. افتح الملف في تبويب مستقل في المتصفح وجرّب تاني.');
 try{if(inFs){await(d.exitFullscreen?d.exitFullscreen():d.webkitExitFullscreen())}
 else if(el.requestFullscreen)await el.requestFullscreen();else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();else fail()}catch{fail()}};
-['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{$('#fsBtn').innerHTML=icon(document.fullscreenElement||document.webkitFullscreenElement?'fsx':'fs');setTimeout(()=>{BDM.resize();PDFM.refit()},120)}));
+['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{$('#fsBtn').innerHTML=icon(document.fullscreenElement||document.webkitFullscreenElement?'fsx':'fs');setTimeout(()=>{if(typeof BDM!=='undefined')BDM.resize();if(typeof PDFM!=='undefined')PDFM.refit?.()},120)}));
 
 const PAGES={home:'index.html',tasks:'tasks.html',timer:'timer.html',pdf:'pdf.html',board:'board.html',lang:'lang.html'};
-const go=v=>{location.href=PAGES[v]||PAGES.home};
+const go=v=>nav(PAGES[v]||PAGES.home);
+/* في ملء الشاشة بنفتح الصفحة التانية جوه إطار، عشان المتصفح ميقفلش ملء الشاشة */
+function nav(url){const d=document;if(window!==top||!(d.fullscreenElement||d.webkitFullscreenElement)){location.href=url;return}
+dispatchEvent(new Event('pagehide'));for(const n of['pagehide','beforeunload'])addEventListener(n,e=>e.stopImmediatePropagation(),true);
+if(typeof store!=='undefined')store=null;for(let i=setTimeout(()=>{});i>0;i--){clearTimeout(i);clearInterval(i)}
+const f=d.createElement('iframe');f.src=url;f.allow='fullscreen';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff';d.body.style.display='none';d.documentElement.append(f);f.onload=()=>f.focus()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
 hydrate();$('#fsBtn').innerHTML=icon('fs');
 $$('nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===document.body.dataset.page));
 /* تنبيه انتهاء المؤقت وانت في صفحة تانية */
 if(document.body.dataset.page!=='timer'){const st=LS.get('sh.timer.st',null);if(st&&st.running&&st.endAt>Date.now())setTimeout(()=>toast('المؤقت خلص، افتح صفحة المؤقت'),st.endAt-Date.now())}
+/* زر ملء الشاشة والرجوع ليه بعد اختيار ملف */
+(()=>{const d=document,el=d.documentElement,isFs=()=>d.fullscreenElement||d.webkitFullscreenElement,req=el.requestFullscreen||el.webkitRequestFullscreen,
+picker=t=>t.closest('#pickBtn,#drop,input[type=file]');
+if(window!==top){const b=$('#fsBtn');b.innerHTML=icon('fsx');b.onclick=()=>parent.postMessage('sh-fs','*');
+d.addEventListener('click',e=>{if(!picker(e.target)&&!e.target.closest('#fsBtn,#tmFs')&&LS.get('sh.fs',false))parent.postMessage('sh-fs-on','*')},true);return}
+const on=()=>{if(!isFs()&&req)Promise.resolve(req.call(el)).catch(()=>{})};
+addEventListener('message',e=>{if(e.data==='sh-fs'){const was=isFs();LS.set('sh.fs',!was);if(was)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else on()}else if(e.data==='sh-fs-on')on()});
+d.addEventListener('click',e=>{const t=e.target;if(t.closest('#fsBtn')){LS.set('sh.fs',!isFs());return}if(!picker(t)&&!t.closest('#tmFs')&&LS.get('sh.fs',false))on()},true)})();

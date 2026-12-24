@@ -3,70 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>منصة المذاكرة — ثانية بكالوريا</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<title>منصة المذاكرة — العارض</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="prayer.css">
-<link rel="stylesheet" href="tools.css">
-<link rel="stylesheet" href="pdf.css">
-<link rel="stylesheet" href="viewer.css">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="prayer.css"><link rel="stylesheet" href="tools.css"><link rel="stylesheet" href="pdf.css"><link rel="stylesheet" href="viewer.css">
 </head>
-<body data-page="pdf">
-<header class="top">
-  <div class="logo"><i>م</i><b>منصة المذاكرة</b></div>
-  <nav>
-    <button data-go="home"><svg data-i="home"></svg><span>الرئيسية</span></button>
-    <button data-go="tasks"><svg data-i="tasks"></svg><span>المهام</span></button>
-    <button data-go="timer"><svg data-i="timer"></svg><span>المؤقت</span></button>
-    <button data-go="pdf"><svg data-i="pdf"></svg><span>عارض PDF</span></button>
-    <button data-go="board"><svg data-i="board"></svg><span>السبورة</span></button>
-    <button data-go="lang"><svg data-i="lang"></svg><span>اللغات</span></button>
-  </nav>
-  <button class="iconbtn" id="fsBtn" title="ملء الشاشة"><svg data-i="fs"></svg></button>
-</header>
+<body data-page="pdf" class="focus">
 <section class="view full on" id="v-pdf">
-  <div id="viewer" class="on">
-    <div class="vbar" id="pdfTb">
-      <button class="vb" id="pBack" title="رجوع للمكتبة"><svg data-i="back"></svg><span>المكتبة</span></button>
-      <div class="vtitle"><b id="pTitle"></b><small id="pMeta"></small></div>
-      <span class="sp"></span>
-      <div class="vgrp">
-        <button class="vb ico" id="pThumbs" title="الصفحات"><svg data-i="grid"></svg></button>
-        <i class="vsep"></i>
-        <button class="vb ico" id="pUndo" title="تراجع (Ctrl+Z)"><svg data-i="undo"></svg></button>
-        <button class="vb ico" id="pRedo" title="إعادة (Ctrl+Shift+Z)"><svg data-i="redo"></svg></button>
-        <button class="vb ico" id="pClr" title="مسح كتابة الصفحة دي"><svg data-i="trash"></svg></button>
-        <i class="vsep"></i>
-        <button class="vb ico" id="pPng" title="حفظ الصفحة كصورة بالكتابة"><svg data-i="img"></svg></button>
-        <button class="vb ico" id="pFocus" title="وضع التركيز — يخفي الشريط العلوي"><svg data-i="focus"></svg></button>
-        <button class="vb ico" id="pFs" title="ملء الشاشة"><svg data-i="fs"></svg></button>
-      </div>
-    </div>
-    <div id="pgProg"><i></i></div>
-    <div class="vbody">
-      <aside id="thumbs"></aside>
-      <div class="stagebox">
-        <div class="stage" id="stage" dir="ltr"><div id="doc"></div></div>
-<div class="dockwrap" id="pdfDock"></div>
-        <div class="busy on" id="pdfBusy">جارٍ تحميل الصفحة…</div>
-        <div class="pnav">
-          <button id="pPrev" title="السابقة">‹</button><input id="pNum" type="number" min="1" value="1"><span id="pTot">/ 1</span><button id="pNext" title="التالية">›</button>
-          <i class="sep"></i><button id="zOut" title="تصغير">−</button><span id="zLbl">100%</span><button id="zIn" title="تكبير">+</button>
-          <button id="zFit" title="ملائمة العرض" style="font-size:12px">عرض</button><button id="zFitP" title="ملائمة الصفحة كاملة" style="font-size:12px">صفحة</button>
-        </div>
-      </div>
-    </div>
+<div id="viewer" class="on">
+  <header class="vbar" id="pdfTb">
+    <button class="vb" id="pBack" title="رجوع للمكتبة"><svg data-i="back"></svg><span>المكتبة</span></button>
+    <div class="vtitle"><b id="pTitle"></b><small id="pMeta"></small></div>
+    <button class="vb ico" id="pUndo" title="تراجع"><svg data-i="undo"></svg></button>
+    <button class="vb ico" id="pRedo" title="إعادة"><svg data-i="redo"></svg></button>
+  </header>
+  <div class="vbody">
+    <aside id="thumbs"></aside>
+    <main class="stagebox">
+      <div class="stage" id="stage" dir="ltr"><div id="doc"></div></div>
+      <div class="busy on" id="pdfBusy">جارٍ فتح الملف…</div>
+    </main>
   </div>
+  <div id="vpill"><button class="vb ico" id="zIn" title="تكبير">+</button><span id="zLbl">100%</span><button class="vb ico" id="zOut" title="تصغير">−</button><button class="vb ico" id="pFocus" title="وضع التركيز"></button></div>
+  <footer class="vfoot">
+    <div id="vmore" hidden>
+      <div class="mrow"><span class="olb">حجم الشاشة</span><button class="vb" id="zFit">عرض</button><button class="vb" id="zFitP">صفحة</button><button class="vb ico" id="fsBtn" title="ملء الشاشة"></button></div>
+      <div class="mrow"><button class="vb ico" id="pPrev" title="السابقة">›</button><input id="pRange" type="range" min="1" value="1" aria-label="التنقل بين الصفحات"><button class="vb ico" id="pNext" title="التالية">‹</button><input id="pNum" type="number" min="1" value="1" aria-label="رقم الصفحة"><span id="pTot" dir="ltr">/ 1</span></div>
+      <div class="mrow grid"><button class="vb" id="pTemp"><svg data-i="temp"></svg>قلم مؤقت</button><button class="vb" id="pThumbs"><svg data-i="grid"></svg>الصفحات</button><button class="vb" id="pPng"><svg data-i="img"></svg>حفظ كصورة</button><button class="vb" id="pClr"><svg data-i="trash"></svg>مسح الصفحة</button></div>
+    </div>
+    <div class="dockwrap" id="pdfDock"></div>
+  </footer>
+</div>
 </section>
 <canvas id="live"></canvas>
 <div id="toast"></div>
 <div class="p-banner" id="pBanner" role="alert"><span></span><button type="button">تمام</button></div>
-<script src="common.js"></script>
-<script src="data.js"></script>
-<script src="prayer.js"></script>
-<script src="ink.js"></script>
-<script src="tools.js"></script>
-<script src="viewer.js"></script>
+<script src="common.js"></script><script src="data.js"></script><script src="prayer.js"></script><script src="ink.js"></script><script src="tools.js"></script><script src="engine.js"></script><script src="viewer.js"></script>
 </body>
 </html>
