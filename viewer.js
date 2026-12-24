@@ -16,7 +16,7 @@ function seen(p,m){const a=sc.getBoundingClientRect(),b=p.el.getBoundingClientRe
 x0=Math.max(0,a.left-mx-b.left),y0=Math.max(0,a.top-my-b.top),x1=Math.min(b.width,a.right+mx-b.left),y1=Math.min(b.height,a.bottom+my-b.top);
 return x1-x0>1&&y1-y0>1?[x0,y0,x1,y1]:null}
 function paintInk(p){const list=store.pages[p.n]||[],r=seen(p,.25);p.cov=null;
-for(const [key,part] of [['hl',list.filter(k=>k.hl)],['ink',list.filter(k=>!k.hl)]]){if(!part.length||!r){drop(p[key]);p[key]=null;continue}
+for(const [key,part] of [['hl',list.filter(k=>k.hl||k.erase)],['ink',list.filter(k=>!k.hl)]]){if(!part.length||!r){drop(p[key]);p[key]=null;continue}
 const [x0,y0,x1,y1]=r,w=x1-x0,h=y1-y0,q=Math.min(D,Math.sqrt(12e6/(w*h))),W=Math.ceil(w*q),H=Math.ceil(h*q);
 if(!p[key]){p[key]=cv(key,W,H);p.el.append(p[key])}const el=p[key];if(el.width!==W||el.height!==H){el.width=W;el.height=H}
 Object.assign(el.style,{left:x0/(p.w*s)*100+'%',top:y0/(p.h*s)*100+'%',width:W/q/(p.w*s)*100+'%',height:H/q/(p.h*s)*100+'%'});
@@ -60,17 +60,25 @@ if(temps.length)req()}
 function shape(p,k){PDF.n=p.n;pdfShapeHl(k)}
 const req=()=>{fade||=requestAnimationFrame(frame)};
 const pt=(p,e)=>{const r=p.el.getBoundingClientRect();return[(e.clientX-r.left)/s,(e.clientY-r.top)/s]};
-function erase(p,x,y){if(store.eraseAt(p.n,x,y,(ink.ts.eraser.s*3+6)/s))paintInk(p)}
+/* ممحاة واقعية: بتمسح المساحة اللي بتعدي عليها بالظبط، وشكلها وزاويتها ظاهرين */
+const rubs=new Map(),eraserR=()=>ink.ts.eraser.s*3+6;
+function rub(id,cx,cy,r,l,deg){let o=rubs.get(id);if(!o){o={el:document.createElement('i')};o.el.className='ecur';document.body.append(o.el);rubs.set(id,o)}
+const an=deg*Math.PI/180;Object.assign(o.el.style,{left:cx+'px',top:cy+'px',width:2*(r+l)+'px',height:2*r+'px',transform:`translate(-50%,-50%) rotate(${deg}deg)`});
+const el=document.elementFromPoint(cx,cy)?.closest('.pg');if(!el){o.es=null;return}const p=pages[el.dataset.n-1],[x,y]=pt(p,{clientX:cx,clientY:cy});
+if(!store.pages[p.n]?.some(q=>!q.erase))return;
+if(!o.es||o.p!==p){o.p=p;o.es={erase:true,color:'#000',w:2*r/s,l:l/s,an:[an],pts:[x,y],bb:[-1e9,-1e9,1e9,1e9]};store.add(p.n,o.es)}else{o.es.pts.push(x,y);o.es.an.push(an)}
+const t=o.es,seg={...t,pts:t.pts.slice(-4),an:t.an.slice(-2)};for(const c of[p.hl,p.ink])if(c)drawStroke(c.getContext('2d'),seg)}
+function rubEnd(){if(!rubs.size)return;rubs.forEach(o=>o.el.remove());rubs.clear();save()}
 sc.addEventListener('pointerdown',e=>{const el=e.target.closest('.pg');const tool=ink.tool;if(tool==='none'||!el||!e.isPrimary)return;const p=pages[el.dataset.n-1],[x,y]=pt(p,e);
 sc.setPointerCapture(e.pointerId);dock.close?.();ink.o.onDraw?.();const st=ink.ts[tool],k={pts:[x,y,x+.01,y],w:(st.s*(tool==='hl'?3.5:1))/s,color:st.c,hl:tool==='hl',snap:tool==='hl'&&st.mode!=='free',temp:tool==='temp'};
-cur={p,k,id:e.pointerId};if(tool==='eraser')erase(p,x,y);req()});
-sc.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.id)return;for(const ev of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=pt(cur.p,ev);if(ink.tool==='eraser')erase(cur.p,x,y);else cur.k.pts.push(x,y)}req()});
-function end(){if(!cur)return;const{p,k}=cur;cur=null;store.grp=false;
+cur={p,k,id:e.pointerId};if(tool==='eraser')rub('p',e.clientX,e.clientY,eraserR(),0,0);req()});
+sc.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.id)return;for(const ev of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=pt(cur.p,ev);if(ink.tool==='eraser')rub('p',ev.clientX,ev.clientY,eraserR(),0,0);else cur.k.pts.push(x,y)}req()});
+function end(){rubEnd();if(!cur)return;const{p,k}=cur;cur=null;store.grp=false;
 if(k.temp)temps.push({p,k,t:performance.now()});else if(ink.tool!=='eraser'){if(k.snap)shape(p,k);bbox(k);store.add(p.n,k);paintInk(p)}save();req()}
-sc.addEventListener('pointerup',end);sc.addEventListener('pointercancel',()=>{cur=null;store.grp=false;req()});
+sc.addEventListener('pointerup',end);sc.addEventListener('pointercancel',()=>{if(!palm)rubEnd();cur=null;store.grp=false;req()});
 /* إصبعين: لازقين في بعض = تحريك بس، متفرقين = تحريك وتكبير */
 let g=null;const two=e=>{const[a,b]=e.touches;return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1}};
-sc.addEventListener('touchstart',e=>{if(e.touches.length!==2||!e.cancelable)return;e.preventDefault();cur=null;if(store)store.grp=false;temps=[];req();
+sc.addEventListener('touchstart',e=>{if(e.touches.length!==2||!e.cancelable)return;e.preventDefault();rubEnd();cur=null;if(store)store.grp=false;temps=[];req();
 const m=two(e),r=doc.getBoundingClientRect();g={a:m,b:m,near:m.d<TWO_NEAR,l:sc.scrollLeft,t:sc.scrollTop};if(!g.near)doc.style.transformOrigin=`${m.x-r.left}px ${m.y-r.top}px`},{passive:false});
 sc.addEventListener('touchmove',e=>{if(!g||e.touches.length!==2)return;e.preventDefault();g.b=two(e);const dx=g.b.x-g.a.x,dy=g.b.y-g.a.y;
 if(g.near){sc.scrollLeft=g.l-dx;sc.scrollTop=g.t-dy}else doc.style.transform=`translate(${dx}px,${dy}px) scale(${g.b.d/g.a.d})`},{passive:false});
@@ -162,12 +170,13 @@ $('#stage').addEventListener('pointerdown',()=>showMore(false));
 refresh();
 return{refresh}}
 
-/* ظهر الإيد = ممحاة: لمسة عريضة أو 3 لمسات مع بعض */
-let palm=false;
+/* ظهر الإيد أو جنبها = ممحاة. صغّر PALM لو مش بتتلقط، وكبّره لو بتتفعل وانت بتكتب */
+const PALM=23;let palm=false;
+const isHand=q=>{const a=Math.max(q.radiusX,q.radiusY),b=Math.min(q.radiusX,q.radiusY);return a>=PALM||(a>=17&&a>=b*1.6)};
 function palmMove(e){const t=[...e.touches];if(!store||!t.length)return;
-if(!palm&&!(t.length>=3||t.some(q=>Math.max(q.radiusX,q.radiusY)>=28)))return;
-palm=true;g=null;cur=null;temps=[];doc.style.transform='';e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
-for(const q of t){const el=document.elementFromPoint(q.clientX,q.clientY)?.closest('.pg');if(!el)continue;const p=pages[el.dataset.n-1],[x,y]=pt(p,q);
-if(store.eraseAt(p.n,x,y,Math.max(30,q.radiusX||0)/s))paintInk(p)}req()}
+if(!palm){if(!(t.length>=3||t.some(isHand)))return;rubEnd();palm=true}
+g=null;cur=null;temps=[];doc.style.transform='';e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
+for(const q of t){const a=Math.max(q.radiusX,q.radiusY),b=Math.max(14,Math.min(q.radiusX,q.radiusY));
+rub(q.identifier,q.clientX,q.clientY,b,Math.max(0,a-b),(q.rotationAngle||0)+(q.radiusY>q.radiusX?90:0))}req()}
 for(const n of['touchstart','touchmove'])sc.addEventListener(n,palmMove,{capture:true,passive:false});
-for(const n of['touchend','touchcancel'])sc.addEventListener(n,e=>{if(!palm)return;e.stopImmediatePropagation();if(!e.touches.length){palm=false;store.grp=false;save()}},true);
+for(const n of['touchend','touchcancel'])sc.addEventListener(n,e=>{if(!palm)return;e.stopImmediatePropagation();if(!e.touches.length){palm=false;rubEnd()}},true);

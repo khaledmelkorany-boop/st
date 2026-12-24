@@ -1,5 +1,5 @@
 /* تخزين ملفات العارض عشان الفتحة التانية تبقى فورية */
-const V='viewer-v10',FILES=['pdf.html','viewer.html','base.css','prayer.css','tools.css','pdf.css','lib.css','viewer.css','common.js','data.js','prayer.js','ink.js','tools.js','library.js','engine.js','viewer.js','render-worker.js','pdf.min.js','pdf.worker.min.js'];
+const V='viewer-v11',FILES=['pdf.html','viewer.html','base.css','prayer.css','tools.css','pdf.css','lib.css','viewer.css','common.js','data.js','prayer.js','ink.js','tools.js','library.js','engine.js','viewer.js','render-worker.js','pdf.min.js','pdf.worker.min.js'];
 self.oninstall=e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>skipWaiting()));
 self.onactivate=e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim()));
 self.onfetch=e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||!(u.origin===location.origin||/jsdelivr|fonts\.g/.test(u.host)))return;

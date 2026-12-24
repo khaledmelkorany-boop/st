@@ -44,3 +44,4 @@
 #vpill{position:fixed;left:10px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:12;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--pop);font-size:11px}
 #viewer #vpill .vb:hover{background:var(--bg)}#viewer #vpill .vb.on{background:var(--on)}#vpill svg{width:19px;height:19px}
 body.zen #viewer .vbar,body.zen #thumbs{display:none!important}
+.ecur{position:fixed;z-index:20;pointer-events:none;box-sizing:border-box;border-radius:999px;border:2px solid #f08a9b;background:#f08a9b33;box-shadow:0 2px 8px #0003}

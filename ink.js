@@ -8,7 +8,9 @@ if(p.length<4){ctx.beginPath();ctx.arc(p[0],p[1],w/2,0,6.2832);ctx.fill()}
 else{ctx.beginPath();ctx.moveTo(p[0],p[1]);let i=2;for(;i<p.length-2;i+=2)ctx.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2);ctx.lineTo(p[i],p[i+1]);ctx.stroke()}}
 /* بدون أي ظل/توهج للقلم المؤقت: خط عادي */
 function drawStroke(ctx,s,al=1){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-if(s.erase){ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1;strokePath(ctx,s,'#000',s.w);ctx.restore();return}
+if(s.erase){ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1;
+if(s.an){ctx.fillStyle=ctx.strokeStyle='#000';ctx.lineWidth=s.w;const p=s.pts,m=p.length/2;for(let i=0;i<Math.max(1,m-1);i++){const j=Math.min(i+1,m-1),ux=Math.cos(s.an[i])*s.l,uy=Math.sin(s.an[i])*s.l,vx=Math.cos(s.an[j])*s.l,vy=Math.sin(s.an[j])*s.l;ctx.beginPath();ctx.moveTo(p[2*i]+ux,p[2*i+1]+uy);ctx.lineTo(p[2*j]+vx,p[2*j+1]+vy);ctx.lineTo(p[2*j]-vx,p[2*j+1]-vy);ctx.lineTo(p[2*i]-ux,p[2*i+1]-uy);ctx.closePath();ctx.fill();ctx.stroke()}}
+else strokePath(ctx,s,'#000',s.w);ctx.restore();return}
 ctx.globalAlpha=al*(s.hl?.38:1);
 if(s.temp){strokePath(ctx,s,s.color,s.w*2.1);strokePath(ctx,s,'#ffffff',s.w*.85)}
 else strokePath(ctx,s,s.color,s.w);ctx.restore()}
